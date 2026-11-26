@@ -73,7 +73,7 @@ struct FormatCatalogTests {
     @Test func otherKindsGetTheirTools() {
         #expect(FormatCatalog.actions(for: files("a.mov"), mode: .tools) == [
             .tool(.compress), .open(.sizeLimit), .tool(.stripMetadata), .tool(.extractAudio), .tool(.mute),
-            .open(.trim), .open(.info), .open(.rename),
+            .open(.trim), .open(.transcribe), .open(.info), .open(.rename),
         ])
         #expect(FormatCatalog.actions(for: files("a.pdf", "b.pdf"), mode: .tools).contains(.tool(.merge)))
         #expect(FormatCatalog.actions(for: files("a.wav"), mode: .tools).contains(.open(.trim)))

@@ -101,7 +101,7 @@ final class ShortcutRecorder {
 
 /// The pages of the Settings window, in the sidebar's order.
 enum SettingsPane: String, CaseIterable, Identifiable {
-    case general, wheel, compatibility, clipboard, screenshots, hotCorners, textRecognition, finderAndShortcuts, advanced
+    case general, wheel, compatibility, clipboard, screenshots, hotCorners, watchedFolders, textRecognition, finderAndShortcuts, advanced
 
     var id: Self { self }
 
@@ -113,6 +113,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .clipboard: "Clipboard"
         case .screenshots: "Screenshots"
         case .hotCorners: "Hot Corners"
+        case .watchedFolders: "Watched Folders"
         case .textRecognition: "Text Recognition"
         case .finderAndShortcuts: "Finder & Shortcuts"
         case .advanced: "Advanced"
@@ -128,6 +129,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .clipboard: "list.clipboard"
         case .screenshots: "camera.viewfinder"
         case .hotCorners: "rectangle.inset.topleft.filled"
+        case .watchedFolders: "folder.badge.gearshape"
         case .textRecognition: "text.viewfinder"
         case .finderAndShortcuts: "contextualmenu.and.cursorarrow"
         case .advanced: "gearshape.2"
@@ -143,6 +145,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .clipboard: .pink
         case .screenshots: .blue
         case .hotCorners: .orange
+        case .watchedFolders: .cyan
         case .textRecognition: .purple
         case .finderAndShortcuts: .green
         }
@@ -160,9 +163,10 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .tools:
             return ToolAction.allCases.map(\.title) + Editor.allCases.map(\.title)
                 + ["tools", "bit rate", "video size", "custom actions", "qr", "barcode", "shelf", "visualizer", "waveform", "faces",
-                   "blur", "redact", "bleep", "split", "crop video", "mono", "stereo", "channels"]
+                   "blur", "redact", "bleep", "split", "crop video", "mono", "stereo", "channels", "transcribe", "subtitles", "speech",
+                   "translate", "language"]
         case .actions:
-            return FileAction.allCases.map(\.title) + ["file actions", "path", "iterm"]
+            return FileAction.allCases.map(\.title) + ["file actions", "path", "iterm", "email", "mail", "attachment", "gmail", "outlook"]
         }
     }
 
@@ -186,12 +190,15 @@ enum SettingsPane: String, CaseIterable, Identifiable {
             return ["screenshot", "screenshots", "capture", "screen", "area", "window", "pin", "ruler", "measure", "spotlight", "blur", "color picker", "eyedropper", "shottr", "annotate", "markup", "arrow", "delay", "timer", "screen recording"]
         case .hotCorners:
             return ["hot corner", "corners", "launch an app", "pointer", "mouse", "cursor"]
+        case .watchedFolders:
+            return ["watch", "folder", "automatic", "automatically", "downloads", "scans", "hazel", "rules", "by itself"]
         case .textRecognition:
             return ["ocr", "get text", "searchable", "tesseract", "greek", "language", "apple"]
         case .finderAndShortcuts:
             return ["services", "right-click", "quick action", "command", "terminal", "shell", "pinwheel",
                     "new file", "new document", "template", "word", "excel", "powerpoint", "pages", "numbers", "keynote",
-                    "file name", "untitled"]
+                    "file name", "untitled", "pinwheel key", "§", "shortcut", "selection", "selected", "again", "repeat",
+                    "without dragging", "keyboard"]
         case .advanced:
             return ["same time", "files at once", "speed", "ffmpeg", "pngquant", "cwebp", "webp", "homebrew", "brew", "reset", "defaults"]
         }
@@ -244,6 +251,8 @@ struct SettingsView: View {
     var clipboard: ClipboardController? = nil
     /// The screenshot shortcuts, for their page.
     var screenshots: ScreenshotController? = nil
+    /// ⌥§, kept quiet while new keys are recorded for it.
+    var pinwheelKey: PinwheelKeyController? = nil
 
     var body: some View {
         NavigationSplitView(columnVisibility: .constant(.all)) {
@@ -352,10 +361,13 @@ struct SettingsView: View {
             Form { screenshotsSection }
         case .hotCorners:
             Form { hotCornersSection }
+        case .watchedFolders:
+            Form { WatchedFoldersSettings(settings: settings) }
         case .textRecognition:
             Form { textRecognition }
         case .finderAndShortcuts:
             Form {
+                pinwheelKeySection
                 NewFileMenuSettings(settings: settings)
                 finderAndShortcuts
             }
@@ -594,7 +606,9 @@ struct SettingsView: View {
                 }
             }
             HStack(spacing: 12) {
-                Text("Hold a wheel's keys while dragging files. Click a wheel for its settings.")
+                Text(settings.pinwheelKeyEnabled
+                     ? "Hold a wheel's keys while dragging, or after \(settings.pinwheelKey.title). Click a wheel for its settings."
+                     : "Hold a wheel's keys while dragging files. Click a wheel for its settings.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Spacer(minLength: 0)
@@ -772,6 +786,12 @@ struct SettingsView: View {
                             }
                         }
                         .disabled(!isOn && shown >= FormatCatalog.maxWedges)
+                        if let index = custom.firstIndex(of: recipe), index < 9, settings.pinwheelKeyEnabled {
+                            Text("\(settings.pinwheelKey.title) \(index + 1)")
+                                .font(.system(size: 11, weight: .semibold, design: .rounded))
+                                .foregroundStyle(.secondary)
+                                .help("Select \(kind.pluralTitle.lowercased()) in Finder, press \(settings.pinwheelKey.title), then \(index + 1)")
+                        }
                         Button("Edit…") {
                             state.recipeDraft = RecipeDraft(recipe, isNew: false, lastWatermark: settings.lastWatermark)
                         }
@@ -868,6 +888,18 @@ struct SettingsView: View {
                     Text(action.detail(for: nil))
                 }
                 .disabled(isOn && shown == 1)
+                if action == .file(.email) {
+                    Picker(selection: $settings.emailLimit) {
+                        ForEach(SettingsStore.emailLimits, id: \.megabytes) { limit in
+                            Text("\(SizeLimit.title(megabytes: limit.megabytes)) (\(limit.hint))").tag(limit.megabytes)
+                        }
+                    } label: {
+                        Text("An email takes").padding(.leading, SettingsLayout.indent)
+                    }
+                    Toggle(isOn: $settings.emailAsJPEG) {
+                        Text("HEIC photos as JPEG, so every computer opens them").padding(.leading, SettingsLayout.indent)
+                    }
+                }
                 if action == .file(.terminal) {
                     Picker(selection: $settings.terminalApp) {
                         ForEach(TerminalApp.installed, id: \.self) { Text($0.title).tag($0.rawValue) }
@@ -879,7 +911,7 @@ struct SettingsView: View {
         } header: {
             Text("For any files and folders")
         } footer: {
-            Footnote("Also for ones Pinwheel can't convert. Move To… can be undone from the menu bar; ZIP makes one .zip of everything dropped, without the Mac's hidden extras.")
+            Footnote("Also for ones Pinwheel can't convert. Move To… can be undone from the menu bar; ZIP makes one .zip of everything dropped, without the Mac's hidden extras. Email… opens a new email in Mail with them attached; when they're too big, a window says what would be given up (photos a little softer, videos less sharp) or offers several emails. Your files stay as they are.")
         }
     }
 
@@ -1206,6 +1238,46 @@ struct SettingsView: View {
     }
 
     // MARK: - Finder and Shortcuts
+
+    /// ⌥§: the wheels for the files selected in Finder, without dragging.
+    private var pinwheelKeySection: some View {
+        let recorder = state.shortcutRecorder
+        let key = settings.pinwheelKey.title
+        let keys = settings.wheelKeys
+        return Section {
+            Toggle("Open the wheels with a key", isOn: $settings.pinwheelKeyEnabled)
+            LabeledContent("The key") {
+                HStack(spacing: 8) {
+                    Button {
+                        if recorder.isRecording {
+                            recorder.stop()
+                        } else {
+                            recorder.start { settings.pinwheelKey = $0 } onRecording: { pinwheelKey?.suspend($0) }
+                        }
+                    } label: {
+                        Text(recorder.isRecording ? "Press the new keys…" : key)
+                            .font(.system(size: 13, weight: .semibold, design: .rounded))
+                            .frame(minWidth: 130)
+                    }
+                    .help(recorder.isRecording ? "Press the keys to use, or Esc to keep the ones you have" : "Click, then press the keys you'd like")
+                    if settings.pinwheelKey != .pinwheel && !recorder.isRecording {
+                        Button("Use \(KeyShortcut.pinwheel.title)") { settings.pinwheelKey = .pinwheel }
+                    }
+                }
+            }
+            .disabled(!settings.pinwheelKeyEnabled)
+            if let message = recorder.message {
+                Text(message).font(.callout).foregroundStyle(.orange)
+            }
+            if let problem = pinwheelKey?.problem, settings.pinwheelKeyEnabled {
+                Label(problem, systemImage: "exclamationmark.triangle.fill").font(.callout).foregroundStyle(.orange)
+            }
+        } header: {
+            Text("Without dragging")
+        } footer: {
+            Footnote("Select files in Finder (or have a document open in its app), press \(key), then a wheel's keys: \(keys[.convert].symbols) for the formats, \(keys[.tools].symbols) for the tools, \(keys[.actions].symbols) for the file actions. The wheel opens under the pointer, to click. \(key) then 1–9 runs that custom action (Settings › Wheels › Tools shows each one's number); \(key) twice does the last thing again. Pause after \(key) and a card shows the keys. The first time, macOS asks whether Pinwheel may ask Finder what's selected.")
+        }
+    }
 
     /// Pinwheel without dragging: Finder's right-click menu and the command.
     private var finderAndShortcuts: some View {

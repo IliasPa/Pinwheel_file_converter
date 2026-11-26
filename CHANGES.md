@@ -3,6 +3,88 @@
 What changed in each version of Pinwheel. Newest first. Each version has a
 matching git tag (for example `v0.4`).
 
+## v2.6 — 2026-11-26
+
+**⌥§, Pinwheel's own key: the wheels without dragging**
+- Select files in Finder (or have a document open in Preview, TextEdit,
+  Pages, Word…), press **⌥§**, then a wheel's keys: **⇧** for the formats,
+  **⌥⇧** for the tools, **⌃⇧** for the file actions (whatever keys
+  Settings › Wheels gives them). The wheel opens under the pointer and stays:
+  click a wedge, or ← → and Return; adding a key switches wheels, as while
+  dragging. While it's open the keys go to the wheel only, not to Finder.
+- **⌥§ then 1–9** runs that custom action, counted among the ones made for
+  that kind of file, in Settings' order (Settings › Wheels › Tools shows
+  each one's number).
+- **⌥§ twice** does the last thing again (any wedge, dragged or clicked) on
+  the files selected now.
+- Pause after ⌥§ and a small card shows the keys, the custom actions'
+  numbers and what "again" would do; its rows can be clicked too. Quick
+  keys never see it. Esc, a click elsewhere or a few seconds close it.
+- The key left of 1 is **§** on most European keyboards; on US keyboards it's
+  **`**, so the key is ⌥` there. Settings › Finder & Shortcuts › Without
+  dragging can switch it off or record other keys. The first time, macOS
+  asks whether Pinwheel may ask Finder what's selected.
+
+**Drags from Photos, Mail and Safari**
+- Those apps hand over a copy instead of a file (a "promise"), so the wheel
+  didn't open for them. Now it does: drag a photo out of Photos, an
+  attachment out of Mail or a picture out of Safari, hold ⇧, and drop. The
+  copy is written to a hidden folder of Pinwheel's own (cleared after a
+  day), and what's made from it goes to **Downloads**.
+
+**Email…** (the file actions wheel, ⌃⇧)
+- A new email in Mail with the files attached. When they're too big for an
+  email (20 MB, or 10 or 25: Settings › Wheels › File actions), a window
+  says what would be given up and lets you choose: **make them smaller** for
+  one email ("photos look a little softer when you zoom in", "videos lose
+  some sharpness", "pictures inside PDFs get blurrier; their text stays
+  sharp"), or **send them in several emails**, nothing made smaller. Files
+  can be left out; what can't shrink (documents, archives) goes as it is.
+- HEIC photos go as JPEG, which every computer and phone opens (a switch).
+- The smaller copies are made for the email only, named like the originals
+  (the person getting them sees `IMG_1234.jpg`), in a folder of Pinwheel's
+  own; your files stay as they are.
+
+**Name from What's Inside** (Rename…)
+- A new rule names files from what's in them: a document's or song's title,
+  a PDF's first line (a scan's too, read with text recognition), the biggest
+  words in a picture (a receipt's shop, a slide's heading). `Scan 0012.pdf`
+  becomes `Invoice 2026-11 Vodafone.pdf`. Before, after or instead of the
+  name, at most a number of words. The pattern rule has it too, as
+  **What's inside** (`{title}`).
+- It's read only when a rule asks for it, a few files at a time, and the
+  preview fills in as it goes.
+
+**Watched Folders** (a new page in Settings)
+- Choose a folder, a kind of file and what it becomes: every picture that
+  lands in Downloads becomes a JPEG, every PDF in Scans gets searchable,
+  every archive is extracted. Any format, the tools that need no window, and
+  your custom actions. Optionally the originals then go to the Trash.
+- Only new files count, once they've finished arriving (downloads wait), and
+  what Pinwheel makes is never done again. Their results aren't shown in
+  Finder each time; the progress window lists them and Undo works.
+
+**Transcribe…** (the tools wheel, for videos and sound)
+- What's said, as text, text with times (`[00:01:05] …`), or subtitles (SRT
+  or WebVTT, at most two lines and a few seconds each, broken where the
+  speaker pauses). With macOS's own speech recognition, on the Mac:
+  nothing is uploaded. 47 languages, Greek among them; a language is
+  downloaded once, the first time, in the window. Formats macOS can't read
+  go through ffmpeg first.
+
+**Translate…** (the tools wheel, for subtitles, documents, PDFs and pictures)
+- Into another language with macOS's own translation (the Translate app's),
+  on the Mac. Subtitles keep their times; Word, Markdown, text, RTF,
+  OpenDocument, web pages and EPUB keep their format, headings, lists and
+  tables; a PDF becomes a Word document; a picture's text becomes a .txt
+  file. Named `… (German).srt`. The language it's in is told from the text
+  (or chosen); macOS downloads a language once, after asking.
+- **Greek isn't among macOS's translation languages yet**, so it can't be
+  chosen; English, German, French, Spanish, Italian, Portuguese, Dutch,
+  Polish, Russian, Turkish, Ukrainian, Arabic, Chinese, Japanese, Korean and
+  more can. On the PDF and picture tools wheels it starts switched off
+  (they're full); Settings › Wheels › Tools has it.
+
 ## v2.5.1 — 2026-11-23
 
 **New File**

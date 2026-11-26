@@ -43,8 +43,9 @@ public final class OutputNaming: @unchecked Sendable {
     }
 
     public static func candidate(in folder: URL, baseName: String, suffix: String, fileExtension: String?, attempt: Int) -> URL {
-        let label = attempt == 1 ? suffix : "\(suffix) \(attempt)"
-        var name = "\(baseName) (\(label))"
+        let label = attempt == 1 ? suffix : (suffix.isEmpty ? "\(attempt)" : "\(suffix) \(attempt)")
+        // No suffix (an email's copy): just the name, "photo.jpg", then "photo (2).jpg".
+        var name = label.isEmpty ? baseName : "\(baseName) (\(label))"
         if let fileExtension { name += ".\(fileExtension)" }
         return folder.appendingPathComponent(name, isDirectory: fileExtension == nil)
     }

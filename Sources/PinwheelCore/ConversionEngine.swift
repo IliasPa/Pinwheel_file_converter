@@ -80,6 +80,9 @@ public enum ConversionEngine {
             if action == .tool(.normalize) && file.needsFFmpegToRead {
                 return .unavailable("macOS can't read this file")
             }
+            if action == .open(.translate) || action == .tool(.translate), Translator.outputExtension(for: file) == nil {
+                return .unavailable(file.url.pathExtension.lowercased() == "pages" ? "Export it from Pages as Word first" : "Pinwheel can't translate this kind of file")
+            }
             if usesFFmpeg(action, for: file) && !ffmpegAvailable {
                 return .unavailable("Needs ffmpeg (brew install ffmpeg)")
             }

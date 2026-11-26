@@ -35,6 +35,9 @@ public struct RenameFileInfo: Sendable, Equatable {
     public var duration: Double?
     public var size: Int64?
     public var folder: String
+    /// A name from what's inside (a title, a first line, a picture's
+    /// biggest words); read only when a rule asks for it (see `ContentTitle`).
+    public var contents: String?
 
     public init(created: Date? = nil, modified: Date? = nil, taken: Date? = nil, width: Int? = nil, height: Int? = nil,
                 camera: String? = nil, duration: Double? = nil, size: Int64? = nil, folder: String = "") {
@@ -100,6 +103,8 @@ public struct RenameRule: Codable, Sendable, Equatable, Hashable, Identifiable {
     public enum Kind: String, CaseIterable, Codable, Sendable {
         case replace, remove, removeKinds, insert, changeCase, separators, numbering, pattern, date
         case transliterate, padNumbers, swap, ext
+        /// A name from what's inside the file: its title, first line, or a picture's biggest words.
+        case content
 
         public var title: String {
             switch self {
@@ -116,6 +121,7 @@ public struct RenameRule: Codable, Sendable, Equatable, Hashable, Identifiable {
             case .padNumbers: "Pad Numbers with Zeros"
             case .swap: "Swap Around a Separator"
             case .ext: "Extension"
+            case .content: "Name from What's Inside"
             }
         }
 
@@ -134,6 +140,7 @@ public struct RenameRule: Codable, Sendable, Equatable, Hashable, Identifiable {
             case .padNumbers: "00.square"
             case .swap: "arrow.triangle.swap"
             case .ext: "doc.badge.gearshape"
+            case .content: "doc.text.viewfinder"
             }
         }
     }
@@ -351,6 +358,9 @@ public struct RenameRule: Codable, Sendable, Equatable, Hashable, Identifiable {
         case .padNumbers: digits = 3
         case .swap: text = " - "
         case .insert: text = ""
+        case .content:
+            place = .replace
+            count = 8  // the most words it takes
         default: break
         }
     }
@@ -364,8 +374,14 @@ public struct RenameRule: Codable, Sendable, Equatable, Hashable, Identifiable {
     public static let patternTokens: [(token: String, title: String)] = [
         ("{name}", "Name"), ("{n}", "Number"), ("{date}", "Date taken"), ("{created}", "Created"), ("{modified}", "Modified"),
         ("{today}", "Today"), ("{folder}", "Folder"), ("{width}x{height}", "Size in pixels"), ("{camera}", "Camera"),
-        ("{duration}", "Length"), ("{original}", "Original name"), ("{ext}", "Extension"),
+        ("{duration}", "Length"), ("{original}", "Original name"), ("{ext}", "Extension"), ("{title}", "What's inside"),
     ]
+
+    /// Whether the rule needs what's inside the files (slow to read, so
+    /// it's read only then).
+    public var readsContents: Bool {
+        isOn && (kind == .content || (kind == .pattern && text.localizedCaseInsensitiveContains("{title}")))
+    }
 
     /// Why the rule can't work as set (a broken regular expression), or nil.
     public var problem: String? {
@@ -399,6 +415,12 @@ public struct RenameRule: Codable, Sendable, Equatable, Hashable, Identifiable {
         case .padNumbers: "Numbers to \(digits) digits"
         case .swap: "Swap around “\(text)”"
         case .ext: "Extension: \(extensionChange == .change ? "." + text : extensionChange.title)"
+        case .content:
+            switch place {
+            case .replace: "Name from what's inside"
+            case .start: "What's inside, then the name"
+            case .end: "The name, then what's inside"
+            }
         }
     }
 
@@ -433,6 +455,10 @@ public struct RenameRule: Codable, Sendable, Equatable, Hashable, Identifiable {
             name.base = Self.transliterate(name.base, style: transliteration)
         case .padNumbers:
             name.base = padNumbers(in: name.base)
+        case .content:
+            // Nothing found inside: the name stays as it is.
+            guard let found = context.info.contents.flatMap({ ContentTitle.clean($0, maxWords: max(count, 1)) }) else { return }
+            name.base = place(found, in: name.base)
         case .swap:
             guard !text.isEmpty, let range = name.base.range(of: text) else { return }
             name.base = String(name.base[range.upperBound...]) + text + String(name.base[..<range.lowerBound])
@@ -600,6 +626,7 @@ public struct RenameRule: Codable, Sendable, Equatable, Hashable, Identifiable {
             "{modified}": formatted(info.modified), "{today}": formatted(context.now), "{folder}": info.folder,
             "{ext}": context.original.ext, "{width}": info.width.map(String.init) ?? "", "{height}": info.height.map(String.init) ?? "",
             "{camera}": info.camera ?? "", "{duration}": duration,
+            "{title}": info.contents.flatMap { ContentTitle.clean($0, maxWords: 8) } ?? "",
         ]
         var result = pattern
         for (token, value) in values {

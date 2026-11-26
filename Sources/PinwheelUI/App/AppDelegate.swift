@@ -23,6 +23,9 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var clipboard = ClipboardController(settings: settings)
     private lazy var screenshots = ScreenshotController(settings: settings)
     private let newFiles = NewFileService()
+    private lazy var pinwheelKey = PinwheelKeyController(settings: settings)
+    private lazy var emailer = Emailer(settings: settings)
+    private let folderWatcher = FolderWatcher()
     private var settingsState: SettingsViewState?
     private var menuBar: MenuBarController?
     private var settingsWindow: SettingsWindowController?
@@ -95,17 +98,35 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         wheel.availability = availability
         wheel.onDismiss = { [weak self] in self?.dragMonitor.dismiss() }
         wheel.onDrop = { [weak self] files, action in
-            guard let self else { return }
-            switch action {
-            case .open(let editor):
-                // "Crop…", "Info…" and friends ask first, in a window.
-                self.editors.open(editor, files: files)
-            case .file(let fileAction):
-                self.fileActions.perform(fileAction, on: files.map(\.url))
-            default:
-                self.jobs.enqueue(files: files, action: action)
-            }
+            self?.perform(action, on: files)
         }
+        wheel.onClosed = { [weak self] in self?.pinwheelKey.wheelClosed() }
+
+        // ⌥§: the wheels for the files selected in Finder, without dragging.
+        pinwheelKey.showWheel = { [weak self] files, mode in
+            self?.wheel.showForClick(urls: files.map(\.url), mode: mode, at: NSEvent.mouseLocation, keysTakenElsewhere: true)
+        }
+        pinwheelKey.switchWheel = { [weak self] mode in self?.wheel.setMode(mode) }
+        pinwheelKey.wheelKey = { [weak self] code in self?.wheel.handleKey(code) }
+        pinwheelKey.closeWheel = { [weak self] in self?.wheel.hide() }
+        pinwheelKey.perform = { [weak self] files, action in self?.perform(action, on: files) }
+        pinwheelKey.availability = availability
+        settings.onPinwheelKeyChange = { [weak self] in self?.pinwheelKey.apply() }
+        pinwheelKey.apply()
+
+        // Email…: the copies are jobs; the email opens when they're done.
+        emailer.enqueue = { [weak self] requests in self?.jobs.enqueue(requests, label: "Email") ?? UUID() }
+        emailer.showWindow = { [weak self] controller in self?.editors.present(controller) }
+        fileActions.onEmail = { [weak self] urls in self?.emailer.start(urls.map(SourceFile.init)) }
+        EmailCopies.tidy()
+        ReceivedFiles.tidy()
+
+        // Watched folders: new files there are done by themselves.
+        folderWatcher.enqueue = { [weak self] files, action in self?.jobs.enqueue(files: files, action: action) ?? UUID() }
+        folderWatcher.availability = availability
+        settings.onWatchedFoldersChange = { [weak self] in self?.folderWatcher.apply(settings.watchedFolders) }
+        folderWatcher.apply(settings.watchedFolders)
+
         fileActions.terminalApp = { settings.terminalApp }
         fileActions.onMoved = { [weak self] moves in self?.history.recordMove(moves) }
         fileActions.onShelf = { [weak self] urls in self?.shelf.add(urls) }
@@ -140,6 +161,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.editors.open(editor, files: files)
         }
         commands.addToShelf = { [weak self] urls in self?.shelf.add(urls) }
+        commands.email = { [weak self] urls in self?.emailer.start(urls.map(SourceFile.init)) }
 
         // The clipboard history: kept as things are copied, shown with its shortcut.
         clipboard.onOpenSettings = { [weak self] in self?.showSettings(pane: .clipboard) }
@@ -192,20 +214,47 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         dragMonitor.stop()
         hotCorners.stop()
         newFiles.stop()
+        folderWatcher.stop()
     }
 
     // MARK: - Private
 
+    /// What a wedge does with the files (a drop, a click, ⌥§): a job, a
+    /// window that asks first, or a Finder chore. ⌥§ twice does it again.
+    private func perform(_ action: WheelAction, on files: [SourceFile]) {
+        settings.lastAction = action
+        switch action {
+        case .open(let editor):
+            // "Crop…", "Info…" and friends ask first, in a window.
+            editors.open(editor, files: files)
+        case .file(let fileAction):
+            fileActions.perform(fileAction, on: files.map(\.url))
+        default:
+            jobs.enqueue(files: files, action: action)
+        }
+    }
+
     /// Remembers what worked, shows it in Finder, and sends a notification
     /// for long conversions. Failures stay listed in the progress window.
     private func batchFinished(_ batch: [Job]) {
+        // An email's copies open in the email; a watched folder's results
+        // stay quietly in their folder.
+        let id = batch.first?.batch ?? UUID()
+        let forEmail = emailer.owns(id)
+        let watched = folderWatcher.owns(id)
+        emailer.batchFinished(batch)
+        folderWatcher.batchFinished(batch)
+        guard !forEmail else {
+            commands.batchFinished(batch)
+            return
+        }
         for job in batch where job.state == .finished {
             recents.add(job.outputs, action: job.actionLabel)
         }
         history.record(batch: batch)
         commands.batchFinished(batch)
         let outputs = batch.flatMap(\.outputs)
-        if settings.revealInFinder && !outputs.isEmpty {
+        if settings.revealInFinder && !outputs.isEmpty && !watched {
             NSWorkspace.shared.activateFileViewerSelecting(outputs)
         }
         if settings.notifyWhenDone {
@@ -227,7 +276,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
                 },
                 onShowFFmpegHelp: { [weak self] in self?.showFFmpegHelp() },
                 clipboard: clipboard,
-                screenshots: screenshots
+                screenshots: screenshots,
+                pinwheelKey: pinwheelKey
             )
             settingsWindow = SettingsWindowController(view: view) { [weak self] in
                 // Kept for a minute, so opening it again is instant, then

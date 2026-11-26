@@ -195,6 +195,29 @@ public enum JobParameters: Sendable, Equatable, Codable {
     case sizeLimit(bytes: Int64)
     /// How the Visualizer's video looks.
     case visualizer(VisualizerSpec)
+    /// The language spoken, and what to make of it.
+    case transcribe(TranscribeSpec)
+    /// From which language into which.
+    case translate(TranslateSpec)
+    /// A copy to attach to an email: in its own folder, named like the
+    /// original, made smaller (and photos JPEG) when asked.
+    case email(EmailCopy)
+}
+
+/// How a file goes into an email (the file actions wheel's Email…).
+public struct EmailCopy: Codable, Sendable, Equatable, Hashable {
+    /// Where the copies go (a new folder for each email).
+    public var folder: URL
+    /// The most it may weigh, or nil when it only needs to become JPEG.
+    public var bytes: Int64?
+    /// HEIC photos become JPEG, which every computer and phone opens.
+    public var asJPEG: Bool
+
+    public init(folder: URL, bytes: Int64?, asJPEG: Bool) {
+        self.folder = folder
+        self.bytes = bytes
+        self.asJPEG = asJPEG
+    }
 }
 
 /// One conversion: usually one file, or several files becoming one PDF.
@@ -235,6 +258,8 @@ public struct ConversionRequest: Sendable, Equatable, Codable {
     public var replacesOriginal: Bool {
         switch action {
         case .tool(.extractText), .tool(.saveFrame), .tool(.collage), .tool(.archive), .tool(.extract): false
+        case .tool(.transcribe), .tool(.translate): false  // made from files that are still wanted
+        case _ where emailCopy != nil: false  // a copy just for the email
         case .convert(.gif): mediaEdit == nil  // a GIF of a part is taken from the video
         case .recipe(let recipe): recipe.replacesOriginal
         default: true
@@ -244,6 +269,13 @@ public struct ConversionRequest: Sendable, Equatable, Codable {
     /// The size chosen for Size Limit.
     var sizeLimit: Int64? {
         if case .sizeLimit(let bytes)? = parameters { return bytes }
+        if case .email(let copy)? = parameters { return copy.bytes }
+        return nil
+    }
+
+    /// The email copy this job makes, if it's one.
+    var emailCopy: EmailCopy? {
+        if case .email(let copy)? = parameters { return copy }
         return nil
     }
 

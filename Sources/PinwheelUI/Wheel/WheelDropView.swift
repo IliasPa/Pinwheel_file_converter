@@ -10,6 +10,8 @@ final class WheelDropView: NSView {
     var canDrop: (@MainActor (WheelLayout.Hit) -> Bool)?
     var onHover: (@MainActor (WheelLayout.Hit?) -> Void)?
     var onDrop: (@MainActor (WheelLayout.Hit, [URL]) -> Bool)?
+    /// A drop from an app that promises its files (Photos, Mail, Safari).
+    var onPromisedDrop: (@MainActor (WheelLayout.Hit, [NSFilePromiseReceiver]) -> Bool)?
     /// A click on the wheel, when it was opened to be clicked (not dragged to).
     var onClick: (@MainActor (WheelLayout.Hit) -> Void)?
     var isClickMode = false {
@@ -21,7 +23,7 @@ final class WheelDropView: NSView {
 
     override init(frame: NSRect) {
         super.init(frame: frame)
-        registerForDraggedTypes([.fileURL])
+        registerForDraggedTypes([.fileURL] + NSFilePromiseReceiver.readableDraggedTypes.map { NSPasteboard.PasteboardType($0) })
     }
 
     @available(*, unavailable)
@@ -41,6 +43,11 @@ final class WheelDropView: NSView {
             forClasses: [NSURL.self],
             options: [.urlReadingFileURLsOnly: true]
         ) as? [URL] ?? []
+        if urls.isEmpty,
+           let receivers = sender.draggingPasteboard.readObjects(forClasses: [NSFilePromiseReceiver.self]) as? [NSFilePromiseReceiver],
+           !receivers.isEmpty {
+            return onPromisedDrop?(hit(sender), receivers) ?? false
+        }
         return onDrop?(hit(sender), urls.map(\.standardizedFileURL)) ?? false
     }
 

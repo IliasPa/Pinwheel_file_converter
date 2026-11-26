@@ -55,6 +55,15 @@ enum OutputPlanner {
                 plan.baseName = ArchiveTools.baseName(of: file.url)
             }
             (plan.format, plan.fileExtension) = toolOutput(tool, for: file, request: request, options: options)
+            if tool == .transcribe, case .transcribe(let spec)? = request.parameters {
+                plan.suffix = spec.output.isSubtitles ? "subtitles" : "transcript"
+                (plan.format, plan.fileExtension) = (nil, spec.output.fileExtension)
+            }
+            if tool == .translate, case .translate(let spec)? = request.parameters {
+                plan.suffix = spec.targetName
+                plan.fileExtension = Translator.outputExtension(for: file)
+                plan.format = plan.fileExtension.flatMap { ext in OutputFormat.allCases.first { $0.fileExtension == ext } }
+            }
         case .recipe(let recipe):
             plan.suffix = recipe.fileNameSuffix
             (plan.format, plan.fileExtension) = recipeOutput(recipe, for: file, options: options)
@@ -63,6 +72,16 @@ enum OutputPlanner {
         }
         if file.kind == .archive, case .convert = request.action {
             plan.baseName = ArchiveTools.baseName(of: file.url)
+        }
+        // A copy for an email: in the email's own folder, named like the
+        // original (the person getting it sees "IMG_1234.jpg").
+        if let copy = request.emailCopy {
+            plan.folder = copy.folder
+            plan.folderNote = nil
+            plan.suffix = ""
+            if copy.asJPEG, file.kind == .image, plan.format == .heic || plan.format == nil {
+                (plan.format, plan.fileExtension) = (.jpeg, OutputFormat.jpeg.fileExtension)
+            }
         }
         return plan
     }
@@ -198,7 +217,12 @@ enum OutputPlanner {
     /// The chosen place, or the fallback folder (Downloads) with a note when
     /// that place can't be written to, e.g. a disk image or a read-only share.
     static func outputFolder(for source: URL, options: ConversionOptions) -> (URL, String?) {
+        // A file dragged in from Photos, Mail or Safari was only lent to
+        // Pinwheel (it sits in a hidden folder): what's made from it goes
+        // in Downloads.
+        let lent = ReceivedFiles.contains(source)
         let preferred: URL = switch options.saveLocation {
+        case .nextToOriginal where lent: options.fallbackFolder
         case .nextToOriginal: source.deletingLastPathComponent()
         case .downloads: options.fallbackFolder
         case .folder(let folder): folder

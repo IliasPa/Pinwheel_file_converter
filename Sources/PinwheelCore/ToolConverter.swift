@@ -37,6 +37,12 @@ enum ToolConverter {
         case (.archive, .extract):
             progress(0.05)
             return try await ArchiveTools.extract(file.url, into: destination)
+        case (_, .transcribe):
+            guard case .transcribe(let spec)? = request.parameters else { throw ConversionError.failed("Choose the language first.") }
+            return try await Transcriber.write(file, spec: spec, destination: destination, options: options, progress: progress)
+        case (_, .translate):
+            guard case .translate(let spec)? = request.parameters else { throw ConversionError.failed("Choose the language first.") }
+            return try await Translator.write(file, spec: spec, destination: destination, options: options, progress: progress)
         case (.archive, _), (_, .extract):
             throw ConversionError.unsupported("\(tool.title) for \(file.url.lastPathComponent)")
         case (.image, .collage):

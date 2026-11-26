@@ -35,6 +35,13 @@ final class WheelController {
     /// when the mouse is let go is taken in quietly, so Finder doesn't move
     /// the files to wherever the pointer is.
     private var chosenWithKeys = false
+    /// Chosen with Return while dragging promised files: done once they arrive.
+    private var keyChoice: WheelAction?
+    /// The wheel went away (after a choice, Esc or a click elsewhere).
+    var onClosed: () -> Void = {}
+    /// The keys come from somewhere else (⌥§ takes them), so the wheel
+    /// doesn't also watch them.
+    private var keysTakenElsewhere = false
     /// False in tests, which check what the wheel does without showing it.
     var showsOnScreen = true
 
@@ -44,6 +51,7 @@ final class WheelController {
 
     func show(urls: [URL], mode: WheelMode, at location: NSPoint) {
         isDemo = false
+        keysTakenElsewhere = false
         setClickMode(false)
         files = urls.map(SourceFile.init)
         load(mode)
@@ -52,8 +60,9 @@ final class WheelController {
 
     /// The wheel for files chosen in Finder's menu: it stays until a wedge
     /// is clicked, Esc is pressed or the pointer clicks somewhere else.
-    func showForClick(urls: [URL], mode: WheelMode, at location: NSPoint) {
+    func showForClick(urls: [URL], mode: WheelMode, at location: NSPoint, keysTakenElsewhere: Bool = false) {
         isDemo = false
+        self.keysTakenElsewhere = keysTakenElsewhere
         files = urls.map(SourceFile.init)
         load(mode)
         present(at: location)
@@ -112,7 +121,9 @@ final class WheelController {
             guard generation == self.hideGeneration else { return }
             self.setClickMode(false)
             self.setKeysWatched(false)
+            let wasShown = self.model.isPresented
             self.model.isPresented = false
+            if wasShown { self.onClosed() }
             let fade = 0.18
             NSAnimationContext.runAnimationGroup({ context in
                 context.duration = fade
@@ -168,7 +179,7 @@ final class WheelController {
     private func setKeysWatched(_ on: Bool) {
         keyMonitors.forEach(NSEvent.removeMonitor)
         keyMonitors.removeAll()
-        guard on, showsOnScreen else { return }
+        guard on, showsOnScreen, !keysTakenElsewhere else { return }
         // Keys usually go to Finder (the global monitor sees them); when
         // Pinwheel is in front, the local one takes them.
         if let global = NSEvent.addGlobalMonitorForEvents(matching: .keyDown, handler: { [weak self] event in
@@ -222,7 +233,11 @@ final class WheelController {
         }
         // During a drag: done now; the drop when the mouse is let go is taken in.
         guard let item = item(for: hit) else { return }
-        onDrop?(files, item.action)
+        if files.contains(where: { ReceivedFiles.isPlaceholder($0.url) }) {
+            keyChoice = item.action  // promised files: done when they've arrived
+        } else {
+            onDrop?(files, item.action)
+        }
         model.confirmed = true
         chosenWithKeys = true
     }
@@ -235,6 +250,7 @@ final class WheelController {
         model.hovered = nil
         model.confirmed = false
         chosenWithKeys = false
+        keyChoice = nil
         if !isDemo { setKeysWatched(true) }
 
         let size = Self.panelSize
@@ -281,6 +297,27 @@ final class WheelController {
         return true
     }
 
+    /// Files promised by Photos, Mail or Safari: they're written to a
+    /// folder of Pinwheel's own first, then done like any others (what's made
+    /// goes to Downloads).
+    private func handlePromisedDrop(_ hit: WheelLayout.Hit, receivers: [NSFilePromiseReceiver]) -> Bool {
+        guard !isDemo else { return false }
+        let action: WheelAction
+        if chosenWithKeys, let keyChoice {
+            action = keyChoice
+        } else {
+            guard let item = item(for: hit), item.isEnabled else { return false }
+            action = item.action
+        }
+        model.confirmed = true
+        hide(after: 0.12)
+        PromisedFiles.receive(receivers) { [weak self] urls in
+            guard !urls.isEmpty else { return }
+            self?.onDrop?(urls.map(SourceFile.init), action)
+        }
+        return true
+    }
+
     /// Centers the wheel on the pointer, nudged so it stays fully on screen.
     private func clampedCenter(for location: NSPoint) -> NSPoint {
         let screen = NSScreen.screens.first { NSMouseInRect(location, $0.frame, false) } ?? NSScreen.main
@@ -307,6 +344,9 @@ final class WheelController {
         }
         dropView.onDrop = { [weak self] hit, urls in
             self?.handleDrop(hit, urls: urls) ?? false
+        }
+        dropView.onPromisedDrop = { [weak self] hit, receivers in
+            self?.handlePromisedDrop(hit, receivers: receivers) ?? false
         }
         dropView.onClick = { [weak self] hit in
             self?.handleClick(hit)

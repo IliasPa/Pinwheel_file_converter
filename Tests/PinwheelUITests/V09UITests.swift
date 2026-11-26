@@ -133,6 +133,8 @@ struct V09SettingsTests {
     @Test func customActionsJoinTheWheelWhileThereIsRoom() {
         let defaults = freshDefaults()
         let store = SettingsStore(defaults: defaults)
+        #expect(store.shownCount(for: .video) == 9, "full since 2.6 (Transcribe…)")
+        store.setOnWheel(.open(.transcribe), for: .video, false)
         #expect(store.shownCount(for: .video) == 8)
         let first = Recipe(name: "Share", kind: .video, steps: [.compress])
         store.saveRecipe(first)

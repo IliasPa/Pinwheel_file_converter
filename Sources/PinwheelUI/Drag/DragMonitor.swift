@@ -80,6 +80,8 @@ final class DragMonitor {
             guard pasteboard.changeCount != baselineChangeCount else { return }
             dragChecked = true
             dragURLs = readFileURLs()
+            // Photos, Mail and Safari promise a file instead (it's written on the drop).
+            if dragURLs.isEmpty { dragURLs = promisedFiles() }
             guard !dragURLs.isEmpty else { return }
             startPolling()
         }
@@ -128,6 +130,12 @@ final class DragMonitor {
             options: [.urlReadingFileURLsOnly: true]
         )
         return (objects as? [URL] ?? []).map(\.standardizedFileURL)
+    }
+
+    /// Stand-ins for promised files, named by the kind of file each will be.
+    private func promisedFiles() -> [URL] {
+        let receivers = pasteboard.readObjects(forClasses: [NSFilePromiseReceiver.self]) as? [NSFilePromiseReceiver] ?? []
+        return receivers.flatMap(\.fileTypes).enumerated().map { ReceivedFiles.placeholder($0.offset, fileType: $0.element) }
     }
 
     // MARK: - Polling

@@ -4,7 +4,8 @@
 Start dragging files in Finder, hold **⇧ Shift**, and a wheel of formats
 appears under the pointer. Drop the files on one and Pinwheel does the rest.
 Hold **⌥ Option** too for the tools, or **⌃ Control** too for file actions
-(the keys can be changed). Free, open source, and everything happens on
+(the keys can be changed). No dragging? Select files in Finder, press
+**⌥§**, then the same keys. Free, open source, and everything happens on
 your Mac: nothing is uploaded.
 
 ![The format wheel and the tools wheel](docs/wheels.png)
@@ -63,11 +64,17 @@ your Mac: nothing is uploaded.
   wide or tall, to share where only videos go.
 - **Rename…** many files at once: replace text, remove characters, numbers,
   dates, case, patterns with the date taken or the camera, Greek to Latin,
-  and more, with a live preview. Works on any file or folder.
+  **names from what's inside** (a document's title, a scan's first line, a
+  receipt's shop), and more, with a live preview. Works on any file or folder.
 - **Info…:** see and edit titles, authors, dates and places; remove the
   location or all hidden info.
 - **Get Text** from pictures and scanned PDFs, and make scanned PDFs
   **searchable**. Greek too, with Tesseract.
+- **Transcribe…** videos and sound: what's said, as text or subtitles (SRT,
+  WebVTT), with macOS's own speech recognition, in 47 languages (Greek too).
+- **Translate…** subtitles (their times kept), documents (their format
+  kept), PDFs (into Word) and the text in pictures, with macOS's own
+  translation. Greek isn't among macOS's translation languages yet.
 - **Read Codes…:** QR codes and barcodes in pictures; copy the text or open
   the link.
 - PDFs: **merge, split, organize** pages (reorder, turn, remove, from
@@ -78,7 +85,22 @@ your Mac: nothing is uploaded.
 **File actions** (⌃ Control + ⇧ Shift while dragging), for any files and
 folders: **AirDrop**, **Copy** (to paste in Finder), **Move To…**, **Copy
 Path**, **Terminal** (opened in their folder), **Quick Look**, **Shelf**,
-and **ZIP** (everything dropped in one .zip).
+**ZIP** (everything dropped in one .zip), and **Email…**: a new email with
+them attached; when they're too big, a window says what would be given up
+(photos a little softer, videos less sharp) or offers several emails.
+
+**⌥§, without dragging:** select files in Finder (or have a document open in
+its app), press **⌥§**, then a wheel's keys (⇧, ⌥⇧ or ⌃⇧): the wheel opens
+under the pointer, to click. **⌥§ then 1–9** runs that custom action; **⌥§
+twice** does the last thing again. Pause after ⌥§ and a card shows the keys.
+(On US keyboards it's ⌥`, the key in the same place.)
+
+**Drags from Photos, Mail and Safari** work too: what's made from them goes to
+Downloads.
+
+**Watched folders** (Settings › Watched Folders): new files in a folder are
+done by themselves, for example every iPhone photo in Downloads becomes a
+JPEG, every scan gets searchable, every archive is extracted.
 
 **The shelf** is a small floating window to park files on while you find
 where they go: drop them on the Shelf wedge (or on the shelf itself), then
@@ -110,6 +132,12 @@ rounded, filled), check marks, pen, highlighter, text, numbered steps, blur
 color picker with a contrast check, one slider for size or strength, and a
 Copy button. Settings › Screenshots has the keys and what
 happens after.
+
+**Screen recording:** ⌥⌘9 records the screen (or part of it) to MP4, with
+drawing on the screen while it records.
+
+**New File** in Finder's right-click menu: Word, Excel, PowerPoint, Pages,
+Numbers, Keynote, text, Markdown or your own templates, in that folder.
 
 **Hot corners for apps:** rest the pointer in a corner of the screen and
 an app opens: any app, a different one in each corner. Settings › Hot
@@ -176,6 +204,9 @@ Applications with the new one; your settings stay.
 |---|---|
 | Convert | Drag files, hold **⇧ Shift**, drop on a format |
 | Use a tool | Drag files, hold **⌥ Option + ⇧ Shift**, drop on a tool |
+| Skip the dragging | Select files in Finder, press **⌥§**, then a wheel's keys |
+| Run a custom action | Select files, press **⌥§**, then its number (1–9) |
+| Do the last thing again | Select files, press **⌥§** twice |
 | AirDrop, copy, move, ZIP… | Drag files, hold **⌃ Control + ⇧ Shift**, drop on an action |
 | Choose with the keyboard | With the wheel open: **← →**, then **Return**; **Tab** switches wheels |
 | Change your mind | Let go of the keys, press **Esc**, or drop in the middle |
@@ -211,7 +242,9 @@ in a sidebar with a search field:
   copies it keeps.
 - **Screenshots:** the keys for each way to capture, what happens after, and the Screen Recording permission.
 - **Hot Corners:** the app each corner opens, and how long to rest there.
-- **Text Recognition**, **Finder & Shortcuts** (and the `pinwheel`
+- **Watched Folders:** folders whose new files are done by themselves, and
+  what they become.
+- **Text Recognition**, **Finder & Shortcuts** (⌥§, New File, and the `pinwheel`
   command), and **Advanced** (how many files at once, ffmpeg, Reset to
   Defaults).
 

@@ -61,7 +61,7 @@ final class EditorCoordinator {
             controller = MediaEditorWindowController(model: model)
         case .rename:
             guard !files.isEmpty else { return }
-            let model = RenameModel(urls: files.map(\.url), presets: settings.renamePresets)
+            let model = RenameModel(urls: files.map(\.url), presets: settings.renamePresets, recognition: settings.resolvedTextRecognition)
             model.onRenamed = { [weak self] moves in self?.onRenamed(moves) }
             model.onPresetsChanged = { [weak self] presets in self?.settings.renamePresets = presets }
             controller = RenameWindowController(model: model)
@@ -90,7 +90,31 @@ final class EditorCoordinator {
             let model = VisualizerModel(files: sounds)
             model.onSave = { [weak self] requests in self?.enqueueRequests(requests) }
             controller = VisualizerWindowController(model: model)
+        case .transcribe:
+            let media = files.filter { $0.kind == .video || $0.kind == .audio }
+            guard !media.isEmpty else { return }
+            let model = TranscribeModel(files: media, last: settings.lastTranscribe)
+            model.onSave = { [weak self] spec in
+                self?.settings.lastTranscribe = spec
+                self?.enqueue(media, .tool(.transcribe), .transcribe(spec))
+            }
+            controller = TranscribeWindowController(model: model)
+        case .translate:
+            let texts = files.filter { Translator.outputExtension(for: $0) != nil }
+            guard !texts.isEmpty else { return }
+            let model = TranslateModel(files: texts, last: settings.lastTranslate, recognition: settings.resolvedTextRecognition)
+            model.onSave = { [weak self] spec in
+                // The source is remembered only when it was chosen (not told from the text).
+                self?.settings.lastTranslate = TranslateSpec(source: model.source.isEmpty ? nil : spec.source, target: spec.target)
+                self?.enqueue(texts, .tool(.translate), .translate(spec))
+            }
+            controller = TranslateWindowController(model: model)
         }
+        show(controller)
+    }
+
+    /// Shows a window made elsewhere (Email…) like the editors' own.
+    func present(_ controller: NSWindowController) {
         show(controller)
     }
 

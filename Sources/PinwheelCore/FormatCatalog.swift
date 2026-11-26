@@ -60,24 +60,26 @@ public enum FormatCatalog {
             [
                 .tool(.compress), .open(.sizeLimit), .tool(.resize), .tool(.removeBackground), .open(.crop),
                 .open(.adjust), .open(.background), .open(.markup), .open(.watermark), .open(.info), .open(.rename),
-                .tool(.stripMetadata), .tool(.extractText), .open(.codes), .tool(.blurPrivate),
+                .tool(.stripMetadata), .tool(.extractText), .open(.codes), .tool(.blurPrivate), .open(.translate),
             ]
         case (.video, .tools):
             [
                 .tool(.compress), .open(.sizeLimit), .tool(.stripMetadata), .tool(.extractAudio), .tool(.mute),
-                .open(.trim), .open(.info), .open(.rename),
+                .open(.trim), .open(.transcribe), .open(.info), .open(.rename),
             ]
         case (.audio, .tools):
             [
                 .tool(.compress), .open(.sizeLimit), .tool(.stripMetadata), .tool(.normalize), .open(.trim), .open(.visualizer),
-                .open(.info), .open(.rename),
+                .open(.transcribe), .open(.info), .open(.rename),
             ]
         case (.pdf, .tools):
             [
                 .tool(.compress), .open(.sizeLimit), .tool(.stripMetadata), .tool(.merge), .tool(.split), .open(.organize),
-                .tool(.makeSearchable), .tool(.extractText), .open(.password), .open(.info), .open(.rename),
+                .tool(.makeSearchable), .tool(.extractText), .open(.password), .open(.info), .open(.rename), .open(.translate),
             ]
-        case (.archive, .tools), (.document, .tools), (.spreadsheet, .tools), (.presentation, .tools), (.subtitle, .tools):
+        case (.document, .tools), (.subtitle, .tools):
+            [.open(.translate), .open(.rename)]
+        case (.archive, .tools), (.spreadsheet, .tools), (.presentation, .tools):
             [.open(.rename)]
         }
     }
@@ -93,6 +95,8 @@ public enum FormatCatalog {
         hiddenKey(.image, .open(.markup)),
         hiddenKey(.image, .open(.codes)),
         hiddenKey(.image, .tool(.blurPrivate)),
+        hiddenKey(.image, .open(.translate)),
+        hiddenKey(.pdf, .open(.translate)),
         hiddenKey(.pdf, .tool(.stripMetadata)),
         hiddenKey(.pdf, .tool(.extractText)),
     ]

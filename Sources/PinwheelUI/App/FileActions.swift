@@ -37,6 +37,8 @@ final class FileActions {
     var terminalApp: () -> String = { TerminalApp.terminal.rawValue }
     /// Files go on the shelf.
     var onShelf: (_ urls: [URL]) -> Void = { _ in }
+    /// Files go in a new email (made small enough first, when they need it).
+    var onEmail: (_ urls: [URL]) -> Void = { _ in }
     var pasteboard = NSPasteboard.general
 
     func perform(_ action: FileAction, on urls: [URL]) {
@@ -49,6 +51,7 @@ final class FileActions {
         case .terminal: openTerminal(at: urls)
         case .quickLook: QuickLookPresenter.shared.show(urls)
         case .shelf: onShelf(urls)
+        case .email: onEmail(urls)
         }
     }
 

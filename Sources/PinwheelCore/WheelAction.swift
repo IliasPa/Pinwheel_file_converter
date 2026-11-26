@@ -256,6 +256,10 @@ public enum ToolAction: String, CaseIterable, Codable, Sendable {
     case blurPrivate
     /// A sound into a video with moving bars (from the Visualizer window).
     case visualize
+    /// The words said in a video or sound, as text or subtitles (from the Transcribe window).
+    case transcribe
+    /// A subtitle, document, PDF or picture in another language (from the Translate window).
+    case translate
 
     /// The general name; Resize shows its chosen size on the wheel instead.
     public var title: String {
@@ -283,6 +287,8 @@ public enum ToolAction: String, CaseIterable, Codable, Sendable {
         case .extract: "Extract"
         case .blurPrivate: "Blur Faces & Text"
         case .visualize: "Visualizer"
+        case .transcribe: "Transcribe"
+        case .translate: "Translate"
         }
     }
 
@@ -311,6 +317,8 @@ public enum ToolAction: String, CaseIterable, Codable, Sendable {
         case .extract: "tray.and.arrow.up"
         case .blurPrivate: "eye.slash"
         case .visualize: "waveform.circle"
+        case .transcribe: "captions.bubble"
+        case .translate: "translate"
         }
     }
 
@@ -346,6 +354,8 @@ public enum ToolAction: String, CaseIterable, Codable, Sendable {
         case .extract: "Its files, in a folder beside it"
         case .blurPrivate: "Every face and all text, blurred out"
         case .visualize: "A video of the sound, to share"
+        case .transcribe: "What's said, as text or subtitles"
+        case .translate: "In another language, on this Mac"
         }
     }
 
@@ -373,6 +383,8 @@ public enum ToolAction: String, CaseIterable, Codable, Sendable {
         case .extract: "extracted"
         case .blurPrivate: "blurred"
         case .visualize: "visualizer"
+        case .transcribe: "transcript"
+        case .translate: "translated"
         }
     }
 }
@@ -394,6 +406,10 @@ public enum Editor: String, CaseIterable, Codable, Sendable {
     case codes
     /// A sound into a video with moving bars.
     case visualizer
+    /// What's said in a video or sound, as text or subtitles.
+    case transcribe
+    /// Subtitles, documents, PDFs and pictures in another language.
+    case translate
 
     public var title: String {
         switch self {
@@ -411,6 +427,8 @@ public enum Editor: String, CaseIterable, Codable, Sendable {
         case .rename: "Rename…"
         case .codes: "Read Codes…"
         case .visualizer: "Visualizer…"
+        case .transcribe: "Transcribe…"
+        case .translate: "Translate…"
         }
     }
 
@@ -430,6 +448,8 @@ public enum Editor: String, CaseIterable, Codable, Sendable {
         case .rename: "character.cursor.ibeam"
         case .codes: "qrcode.viewfinder"
         case .visualizer: ToolAction.visualize.symbolName
+        case .transcribe: ToolAction.transcribe.symbolName
+        case .translate: ToolAction.translate.symbolName
         }
     }
 
@@ -455,6 +475,13 @@ public enum Editor: String, CaseIterable, Codable, Sendable {
         case .rename: "Many files at once: replace, number, dates, case…"
         case .codes: "QR codes and barcodes: copy the text or open the link"
         case .visualizer: "Moving bars over a picture: a video to share"
+        case .transcribe: "What's said, as text or subtitles, on this Mac"
+        case .translate:
+            switch kind {
+            case .pdf: "Into another language, as a Word document"
+            case .image: "The text in it, in another language"
+            default: "Into another language, on this Mac"
+            }
         }
     }
 }
@@ -464,6 +491,8 @@ public enum FileAction: String, CaseIterable, Codable, Sendable {
     case airDrop, copy, moveTo, copyPath, terminal, quickLook
     /// A floating shelf to park files on and drag them out later.
     case shelf
+    /// A new email with them attached, made small enough to send.
+    case email
 
     public var title: String {
         switch self {
@@ -474,6 +503,7 @@ public enum FileAction: String, CaseIterable, Codable, Sendable {
         case .terminal: "Terminal"
         case .quickLook: "Quick Look"
         case .shelf: "Shelf"
+        case .email: "Email…"
         }
     }
 
@@ -486,6 +516,7 @@ public enum FileAction: String, CaseIterable, Codable, Sendable {
         case .terminal: "terminal"
         case .quickLook: "eye"
         case .shelf: "tray.full"
+        case .email: "envelope"
         }
     }
 
@@ -498,6 +529,7 @@ public enum FileAction: String, CaseIterable, Codable, Sendable {
         case .terminal: "A Terminal window in their folder"
         case .quickLook: "A preview, as with the Space bar"
         case .shelf: "Parks them on a shelf; drag them off later"
+        case .email: "A new email with them, small enough to send"
         }
     }
 }

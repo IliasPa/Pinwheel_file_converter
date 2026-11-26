@@ -33,8 +33,15 @@ final class RenameModel {
 
     @ObservationIgnored private var infos: [URL: RenameFileInfo] = [:]
     @ObservationIgnored private var manual: [URL]
+    /// What's inside each file, once a rule asks for it (read once, slowly: pictures are read with text recognition).
+    @ObservationIgnored private var contents: [URL: String] = [:]
+    @ObservationIgnored private var contentsStarted = false
+    @ObservationIgnored private let recognition: TextRecognition
+    /// Files read so far for "What's Inside", while it's being read.
+    private(set) var readingContents: (done: Int, total: Int)?
 
-    init(urls: [URL], presets: [RenamePreset] = []) {
+    init(urls: [URL], presets: [RenamePreset] = [], recognition: TextRecognition = TextRecognition()) {
+        self.recognition = recognition
         let unique = Array(NSOrderedSet(array: urls.map(\.standardizedFileURL))) as? [URL] ?? urls
         manual = unique
         files = RenameOrder.name.sorted(unique, infos: [:], reversed: false)
@@ -67,8 +74,38 @@ final class RenameModel {
     }
 
     private func refresh() {
-        previews = RenamePlanner.preview(files, rules: rules, infos: infos)
+        var known = infos
+        for (url, text) in contents { known[url, default: RenameFileInfo(folder: url.deletingLastPathComponent().lastPathComponent)].contents = text }
+        previews = RenamePlanner.preview(files, rules: rules, infos: known)
         error = nil
+        if !contentsStarted, rules.contains(where: \.readsContents) {
+            contentsStarted = true
+            Task { await readContents() }
+        }
+    }
+
+    /// Reads what's inside each file, a few at a time; the preview fills in as they come.
+    private func readContents() async {
+        let urls = files
+        readingContents = (0, urls.count)
+        let recognition = recognition
+        await withTaskGroup(of: (URL, String?).self) { group in
+            var next = 0
+            func add() {
+                guard next < urls.count else { return }
+                let url = urls[next]
+                next += 1
+                group.addTask { (url, await ContentTitle.read(url, recognition: recognition)) }
+            }
+            for _ in 0..<min(4, urls.count) { add() }
+            while let (url, text) = await group.next() {
+                if let text { contents[url] = text }
+                readingContents = (min((readingContents?.done ?? 0) + 1, urls.count), urls.count)
+                refresh()
+                add()
+            }
+        }
+        readingContents = nil
     }
 
     // MARK: - Rules
@@ -279,7 +316,10 @@ struct RenameView: View {
                 }
                 .help(model.reversed ? "Last to first" : "First to last")
                 .disabled(model.order == .manual)
-                if model.isReading {
+                if let reading = model.readingContents {
+                    ProgressView().controlSize(.small)
+                    Text("Reading what's inside, \(reading.done) of \(reading.total)…").font(.caption).foregroundStyle(.secondary)
+                } else if model.isReading {
                     ProgressView().controlSize(.small)
                     Text("Reading dates…").font(.caption).foregroundStyle(.secondary)
                 }
@@ -474,6 +514,10 @@ private struct RuleSettings: View {
                 field("Around", $rule.text, prompt: " - ")
                 note("“Artist - Title” becomes “Title - Artist”.")
             case .ext: extensionSettings
+            case .content:
+                place
+                number("At most", $rule.count, 1...20)
+                note("Words from inside each file: a document's or song's title, a PDF's first line, the biggest words in a picture (a receipt's shop, a slide's heading). Files with nothing to go by keep their name.")
             }
         }
         .controlSize(.small)

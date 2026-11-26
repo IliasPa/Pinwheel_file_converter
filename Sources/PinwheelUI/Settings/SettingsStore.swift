@@ -86,6 +86,7 @@ final class SettingsStore {
         case screenshotsEnabled, screenshotShortcuts, screenshotAfter, screenshotCopy, screenshotFormat, screenshotDelay, screenshotFolder, screenshotWindowShadow, screenshotCursor, screenshotFullResolution
         case recordingFramesPerSecond, recordingSound, recordingMicrophone, recordingShowsClicks
         case newFileName
+        case pinwheelKeyEnabled, pinwheelKey, emailLimit, emailAsJPEG
     }
 
     @ObservationIgnored private let defaults: UserDefaults
@@ -168,6 +169,38 @@ final class SettingsStore {
     /// One name for every new file, as a Rename pattern ("Untitled",
     /// "{today} Notes"); empty: each kind's usual name.
     var newFileName: String { didSet { save(newFileName, .newFileName) } }
+
+    // ⌥§, Pinwheel's own key
+    /// ⌥§ then a wheel's keys opens that wheel for the files selected in Finder.
+    var pinwheelKeyEnabled: Bool {
+        didSet {
+            save(pinwheelKeyEnabled, .pinwheelKeyEnabled)
+            onPinwheelKeyChange()
+        }
+    }
+    var pinwheelKey: KeyShortcut {
+        didSet {
+            save(pinwheelKey.stored, .pinwheelKey)
+            onPinwheelKeyChange()
+        }
+    }
+    @ObservationIgnored var onPinwheelKeyChange: () -> Void = {}
+
+    // Email…
+    /// How big an email may be, all attachments together, in megabytes.
+    var emailLimit: Double { didSet { save(emailLimit, .emailLimit) } }
+    static let emailLimits: [(megabytes: Double, hint: String)] = [(10, "Most work email"), (20, "Outlook, iCloud"), (25, "Gmail")]
+    /// HEIC photos become JPEG in an email, so every computer opens them.
+    var emailAsJPEG: Bool { didSet { save(emailAsJPEG, .emailAsJPEG) } }
+
+    /// Folders where new files are done by themselves (a format, a tool or a custom action).
+    var watchedFolders: [WatchedFolder] {
+        didSet {
+            saveJSON(watchedFolders, Self.watchedFoldersKey)
+            onWatchedFoldersChange()
+        }
+    }
+    @ObservationIgnored var onWatchedFoldersChange: () -> Void = {}
 
     // The clipboard history
     var clipboardEnabled: Bool {
@@ -329,6 +362,10 @@ final class SettingsStore {
             .keepWheelOpen: false,
             .terminalApp: TerminalApp.terminal.rawValue,
             .newFileName: "",
+            .pinwheelKeyEnabled: true,
+            .pinwheelKey: KeyShortcut.pinwheel.stored,
+            .emailLimit: 20.0,
+            .emailAsJPEG: true,
             .textRecognition: TextRecognitionChoice.automatic.rawValue,
             .clipboardEnabled: true,
             .clipboardShortcut: KeyShortcut.clipboard.stored,
@@ -407,6 +444,11 @@ final class SettingsStore {
         renamePresets = Self.loadJSON(defaults, Self.renamePresetsKey) ?? []
         newFileMenu = (Self.loadJSON(defaults, Self.newFileMenuKey) as [NewFileEntry]?).map(NewFileEntry.completed) ?? NewFileEntry.starting
         newFileName = string(.newFileName)
+        pinwheelKeyEnabled = defaults.bool(forKey: Key.pinwheelKeyEnabled.rawValue)
+        pinwheelKey = KeyShortcut(stored: defaults.dictionary(forKey: Key.pinwheelKey.rawValue)) ?? .pinwheel
+        emailLimit = defaults.double(forKey: Key.emailLimit.rawValue) > 0 ? defaults.double(forKey: Key.emailLimit.rawValue) : 20
+        emailAsJPEG = defaults.bool(forKey: Key.emailAsJPEG.rawValue)
+        watchedFolders = Self.loadJSON(defaults, Self.watchedFoldersKey) ?? []
         textRecognition = TextRecognitionChoice(rawValue: string(.textRecognition)) ?? .automatic
         clipboardEnabled = defaults.bool(forKey: Key.clipboardEnabled.rawValue)
         clipboardShortcut = KeyShortcut(stored: defaults.dictionary(forKey: Key.clipboardShortcut.rawValue)) ?? .clipboard
@@ -633,6 +675,10 @@ final class SettingsStore {
         keepWheelOpen = fresh.keepWheelOpen
         terminalApp = fresh.terminalApp
         newFileName = fresh.newFileName
+        pinwheelKeyEnabled = fresh.pinwheelKeyEnabled
+        pinwheelKey = fresh.pinwheelKey
+        emailLimit = fresh.emailLimit
+        emailAsJPEG = fresh.emailAsJPEG
         textRecognition = fresh.textRecognition
         clipboardEnabled = fresh.clipboardEnabled
         clipboardShortcut = fresh.clipboardShortcut
@@ -682,6 +728,29 @@ final class SettingsStore {
     }
 
     private static let lastSizeLimitKey = "lastSizeLimit"
+
+    /// The last wedge used, for ⌥§ twice ("again").
+    var lastAction: WheelAction? {
+        get { defaults.data(forKey: Self.lastActionKey).flatMap { try? JSONDecoder().decode(WheelAction.self, from: $0) } }
+        set { defaults.set(newValue.flatMap { try? JSONEncoder().encode($0) }, forKey: Self.lastActionKey) }
+    }
+
+    /// Transcribe…'s last language ("en-US") and what it made.
+    var lastTranscribe: TranscribeSpec? {
+        get { defaults.data(forKey: Self.lastTranscribeKey).flatMap { try? JSONDecoder().decode(TranscribeSpec.self, from: $0) } }
+        set { defaults.set(newValue.flatMap { try? JSONEncoder().encode($0) }, forKey: Self.lastTranscribeKey) }
+    }
+
+    /// Translate…'s last languages.
+    var lastTranslate: TranslateSpec? {
+        get { defaults.data(forKey: Self.lastTranslateKey).flatMap { try? JSONDecoder().decode(TranslateSpec.self, from: $0) } }
+        set { defaults.set(newValue.flatMap { try? JSONEncoder().encode($0) }, forKey: Self.lastTranslateKey) }
+    }
+
+    private static let lastActionKey = "lastAction"
+    private static let lastTranscribeKey = "lastTranscribe"
+    private static let lastTranslateKey = "lastTranslate"
+    private static let watchedFoldersKey = "watchedFolders"
 
     /// The address last given in Send Feedback, offered again (kept on this Mac only).
     var feedbackEmail: String {

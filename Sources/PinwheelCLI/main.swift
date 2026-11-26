@@ -53,10 +53,14 @@ let commands = [
     Command("zip", "Put files and folders into one .zip"),
     Command("extract", "Open archives (zip, rar, 7z, tar, gz) into folders"),
     Command("blur", "Blur out every face and all text in pictures"),
+    Command("transcribe", "<language>", "Write down what's said in videos and sound, as text: en-US, el-GR…"),
+    Command("subtitles", "<language>", "Subtitles (SRT) of what's said in videos and sound: en-US, el-GR…"),
+    Command("translate", "<language>", "Translate subtitles, documents, PDFs and the text in pictures: de, fr, es… (macOS must have the languages: use Translate… once)"),
+    Command("email", "Attach files to a new email, made small enough to send"),
     Command("shelf", "Park files on the shelf, to drag them off later"),
     Command("run", "<name>", "Run one of your custom actions (see: pinwheel list)"),
     Command("show", "[tools|actions]", optional: true, "Show a wheel at the pointer, to choose with a click"),
-    Command("open", "<window>", "Open a window: rename, size-limit, crop, edit, watermark, info, organize, collage, codes, visualizer"),
+    Command("open", "<window>", "Open a window: rename, size-limit, crop, edit, watermark, info, organize, collage, codes, visualizer, transcribe, translate"),
 ]
 
 func usage() -> String {
@@ -80,6 +84,7 @@ func usage() -> String {
         "  pinwheel convert jpg ~/Desktop/*.heic",
         "  pinwheel size-limit 10MB video.mov",
         "  pinwheel run \"Instagram\" photo.jpg",
+        "  pinwheel subtitles el-GR interview.mov",
         "",
         "In Shortcuts, use “Run Shell Script”, pass the input “as arguments”, and write:",
         "  \"\(executablePath())\" compress \"$@\"",

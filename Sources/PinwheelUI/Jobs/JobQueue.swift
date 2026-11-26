@@ -84,6 +84,16 @@ final class Job: Identifiable {
     }
 }
 
+#if DEBUG
+extension Job {
+    /// For tests: a job that finished and made these files.
+    func finishForTests(outputs: [URL]) {
+        self.outputs = outputs
+        state = .finished
+    }
+}
+#endif
+
 /// How many jobs may run at the same time.
 struct ConcurrencyLimit: Equatable {
     /// All jobs together.

@@ -17,6 +17,8 @@ final class CommandCenter {
     var showWheel: ([URL], WheelMode) -> Void = { _, _ in }
     var openEditor: (Editor, [SourceFile]) -> Void = { _, _ in }
     var addToShelf: ([URL]) -> Void = { _ in }
+    /// Email…: a new email with the files (made smaller first when they need it).
+    var email: (_ urls: [URL]) -> Void = { _ in }
     var recipes: () -> [Recipe] = { [] }
     var availability: (WheelAction, [SourceFile]) -> Availability = { _, _ in .available }
     /// An answer to the command: "accepted" (it's queued), "finished" or "failed".
@@ -96,6 +98,10 @@ final class CommandCenter {
             addToShelf(urls)
             reply(request.id, "finished")
             return
+        case "email":
+            email(urls)
+            reply(request.id, "finished")
+            return
         case "open":
             guard let editor = Self.editor(named: request.value ?? "") else {
                 reply(request.id, "failed", messages: ["There's no window called “\(request.value ?? "")”."])
@@ -157,6 +163,19 @@ final class CommandCenter {
                 return .failure(Problem(message: "“\(request.value ?? "")” isn't a size. Try 10MB or 500KB."))
             }
             return .success((.tool(.sizeLimit), .sizeLimit(bytes: bytes)))
+        case "transcribe", "subtitles":
+            let language = (request.value ?? "").trimmingCharacters(in: .whitespaces).replacingOccurrences(of: "_", with: "-")
+            guard !language.isEmpty else {
+                return .failure(Problem(message: "Say which language is spoken first, like en-US or el-GR."))
+            }
+            let output: TranscribeSpec.Output = request.command == "subtitles" ? .srt : .text
+            return .success((.tool(.transcribe), .transcribe(TranscribeSpec(language: language, output: output))))
+        case "translate":
+            let language = (request.value ?? "").trimmingCharacters(in: .whitespaces).replacingOccurrences(of: "_", with: "-")
+            guard !language.isEmpty else {
+                return .failure(Problem(message: "Say which language to translate into first, like de or fr."))
+            }
+            return .success((.tool(.translate), .translate(TranslateSpec(target: language))))
         case "run":
             let name = (request.value ?? "").trimmingCharacters(in: .whitespaces)
             guard let recipe = recipes.first(where: { $0.name.compare(name, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }) else {
@@ -201,7 +220,7 @@ final class CommandCenter {
             "rename": .rename, "size-limit": .sizeLimit, "crop": .crop, "edit": .adjust, "adjust": .adjust,
             "background": .background, "markup": .markup, "watermark": .watermark, "info": .info,
             "organize": .organize, "collage": .collage, "password": .password, "trim": .trim, "media": .trim,
-            "codes": .codes, "qr": .codes, "visualizer": .visualizer,
+            "codes": .codes, "qr": .codes, "visualizer": .visualizer, "transcribe": .transcribe, "translate": .translate,
         ]
         return names[name.lowercased()]
     }
