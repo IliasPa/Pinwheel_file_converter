@@ -18,11 +18,14 @@ enum ScreenCorner: String, CaseIterable, Identifiable, Codable {
     /// How close to the very corner the pointer must be, in points. The
     /// pointer stops at the screen's edge, so a fast flick lands inside this.
     static let reach: CGFloat = 2
+    /// How far the pointer must move away before coming back counts as a new
+    /// visit. A flick into a corner bounces by a few points.
+    static let leave: CGFloat = 40
 
     /// The corner the point is in, for screens laid out as `frames` (global
     /// coordinates, y up). A corner that touches another screen isn't one:
     /// the pointer goes on through it.
-    static func corner(at point: NSPoint, in frames: [NSRect]) -> ScreenCorner? {
+    static func corner(at point: NSPoint, in frames: [NSRect], within reach: CGFloat = reach) -> ScreenCorner? {
         guard let frame = frames.first(where: { $0.insetBy(dx: -1, dy: -1).contains(point) }) else { return nil }
         let left = point.x <= frame.minX + reach
         let right = point.x >= frame.maxX - reach
@@ -136,12 +139,19 @@ final class HotCornerMonitor {
 
     private func pointerMoved() {
         let frames = NSScreen.screens.map(\.frame)
-        update(corner: ScreenCorner.corner(at: NSEvent.mouseLocation, in: frames),
+        let point = NSEvent.mouseLocation
+        update(corner: ScreenCorner.corner(at: point, in: frames),
+               near: ScreenCorner.corner(at: point, in: frames, within: ScreenCorner.leave),
                buttonsDown: NSEvent.pressedMouseButtons != 0)
     }
 
-    /// The pointer is now in `corner` (nil: in none).
-    func update(corner: ScreenCorner?, buttonsDown: Bool) {
+    /// The pointer is now in `corner` (nil: in none), and close to `near`.
+    func update(corner: ScreenCorner?, near: ScreenCorner? = nil, buttonsDown: Bool) {
+        // Bouncing a few points out and back, or a click there, is still the
+        // same visit. For an app like Launchie, opening it again hides it: a
+        // second open while its window is still appearing leaves it in front
+        // with its window half shown or gone.
+        if let fired, isEnabled(), near == fired { return }
         let corner = buttonsDown || !isEnabled() ? nil : corner
         guard corner != inCorner else { return }
         waiting?.cancel()

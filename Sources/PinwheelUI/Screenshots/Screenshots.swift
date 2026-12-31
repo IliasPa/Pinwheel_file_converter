@@ -49,6 +49,18 @@ enum ScreenshotMode: String, CaseIterable, Identifiable {
     }
 }
 
+extension ScreenshotMode {
+    /// Whether what it makes can open in the editor (copied text can't).
+    var canEdit: Bool { self != .text }
+
+    /// The same keys with ⌃ added take it and open the editor. Nil when there's
+    /// nothing to edit, or ⌃ is one of the keys already.
+    func editingShortcut(for shortcut: KeyShortcut) -> KeyShortcut? {
+        guard canEdit, !shortcut.modifiers.contains(.control) else { return nil }
+        return KeyShortcut(keyCode: shortcut.keyCode, modifiers: shortcut.modifiers.union(.control), key: shortcut.key)
+    }
+}
+
 /// The file a screenshot is saved as.
 enum ScreenshotFormat: String, CaseIterable, Identifiable {
     case png, jpeg, heic
@@ -110,19 +122,28 @@ enum ScreenshotAfter: String, CaseIterable {
         switch self {
         case .edit: "Open it in the editor"
         case .pin: "Pin it on the screen"
-        case .nothing: "Nothing more"
+        case .nothing: "Just save it"
         }
+    }
+
+    /// What happens to this one: with ⌃ held it opens in the editor.
+    static func chosen(_ setting: ScreenshotAfter, editing: Bool) -> ScreenshotAfter {
+        editing ? .edit : setting
     }
 }
 
 /// Takes screenshots: from shortcuts or the menu bar's menu. The picture is
-/// saved as a PNG, copied if you like, and then opened in the same image
-/// editor the wheel uses (Markup), pinned on the screen, or left alone.
+/// saved, copied if you like, and then left alone, pinned on the screen, or
+/// (always, with ⌃ added to the keys) opened in the wheel's image editor.
 @Observable
 final class ScreenshotController {
     private let settings: SettingsStore
     @ObservationIgnored private var hotKeys: [ScreenshotMode: GlobalHotKey] = [:]
+    /// The same keys with ⌃: take it, then open the editor.
+    @ObservationIgnored private var editingKeys: [ScreenshotMode: GlobalHotKey] = [:]
     @ObservationIgnored private var isSuspended = false
+    /// Whether the one being taken opens in the editor whatever Settings says.
+    @ObservationIgnored private var opensEditor = false
     @ObservationIgnored private var selector: AreaSelector?
     @ObservationIgnored private var scrolling: ScrollingSession?
     @ObservationIgnored private var recording: RecordingSession?
@@ -160,16 +181,25 @@ final class ScreenshotController {
     /// Follows Settings: on or off, and the keys.
     func apply() {
         problems = [:]
-        guard settings.screenshotsEnabled, !isSuspended else {
-            hotKeys.values.forEach { $0.unregister() }
-            return
-        }
+        for key in Array(hotKeys.values) + Array(editingKeys.values) { key.unregister() }
+        guard settings.screenshotsEnabled, !isSuspended else { return }
         for mode in ScreenshotMode.allCases {
             let key = hotKeys[mode] ?? GlobalHotKey()
             hotKeys[mode] = key
             let shortcut = settings.screenshotShortcuts[mode] ?? mode.defaultShortcut
             if !key.register(shortcut, action: { [weak self] in self?.capture(mode) }) {
                 problems[mode] = "\(shortcut.title) is taken by another app (perhaps another screenshot app). Quit it, or choose other keys."
+            }
+        }
+        // After all the plain ones, so keys chosen in Settings come first.
+        let chosen = ScreenshotMode.allCases.map { settings.screenshotShortcuts[$0] ?? $0.defaultShortcut }
+        for (mode, shortcut) in zip(ScreenshotMode.allCases, chosen) {
+            guard let editing = mode.editingShortcut(for: shortcut),
+                  !chosen.contains(where: { $0.keyCode == editing.keyCode && $0.modifiers == editing.modifiers }) else { continue }
+            let key = editingKeys[mode] ?? GlobalHotKey()
+            editingKeys[mode] = key
+            if !key.register(editing, action: { [weak self] in self?.capture(mode, editing: true) }), problems[mode] == nil {
+                problems[mode] = "\(editing.title) (with the editor) is taken by another app. \(shortcut.title) works."
             }
         }
     }
@@ -184,14 +214,18 @@ final class ScreenshotController {
 
     static var hasPermission: Bool { CGPreflightScreenCaptureAccess() }
 
-    func capture(_ mode: ScreenshotMode) {
+    /// Takes one. `editing` (⌃ held) opens it in the editor afterwards;
+    /// otherwise Settings › After a screenshot says what happens.
+    func capture(_ mode: ScreenshotMode, editing: Bool = false) {
         // Pressing the scrolling shortcut again finishes the one being taken.
         if mode == .scrolling, let scrolling {
+            opensEditor = opensEditor || editing
             scrolling.finish()
             return
         }
         // And the recording shortcut stops a recording.
         if mode == .record, let recording {
+            opensEditor = opensEditor || editing
             recording.stop()
             return
         }
@@ -202,6 +236,7 @@ final class ScreenshotController {
             return
         }
         message = nil
+        opensEditor = editing
         noteFrontApp()
         switch mode {
         case .area, .text, .scrolling, .record:
@@ -319,7 +354,7 @@ final class ScreenshotController {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.writeObjects([target as NSURL])
         }
-        switch settings.screenshotAfter {
+        switch ScreenshotAfter.chosen(settings.screenshotAfter, editing: opensEditor) {
         case .edit: onEditRecording(target)
         case .pin: NSWorkspace.shared.activateFileViewerSelecting([target])
         case .nothing: NSSound(named: "Pop")?.play()
@@ -456,7 +491,7 @@ final class ScreenshotController {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.writeObjects([picture])
         }
-        switch settings.screenshotAfter {
+        switch ScreenshotAfter.chosen(settings.screenshotAfter, editing: opensEditor) {
         case .edit: onEdit(url)
         case .pin:
             if let picture { pin(picture, file: url) }

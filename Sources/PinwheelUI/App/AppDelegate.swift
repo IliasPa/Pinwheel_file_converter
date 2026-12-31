@@ -49,7 +49,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
                 showFeedback: { [weak self] in self?.showFeedback() },
                 toggleShelf: { [weak self] in self?.shelf.toggle() },
                 showClipboard: { [weak self] in self?.clipboard.show() },
-                capture: { [weak self] mode in self?.screenshots.capture(mode) },
+                capture: { [weak self] mode, editing in self?.screenshots.capture(mode, editing: editing) },
                 closePins: { [weak self] in self?.screenshots.closePins() },
                 useScreenshot: { [weak self] entry in self?.clipboard.use(entry) },
                 editScreenshot: { [weak self] entry in self?.editors.open(.markup, files: [SourceFile(url: entry.url)]) },

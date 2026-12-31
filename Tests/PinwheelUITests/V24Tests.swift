@@ -92,7 +92,7 @@ struct RecordingPartsTests {
         defaults.removePersistentDomain(forName: name)
         let store = SettingsStore(defaults: defaults)
         #expect(store.recordingFramesPerSecond == 30)
-        #expect(!store.recordingSound && !store.recordingMicrophone)
+        #expect(store.recordingSound && !store.recordingMicrophone)
         #expect(store.recordingShowsClicks)
         #expect(store.screenshotShortcuts[.record] == ScreenshotMode.record.defaultShortcut)
         #expect(ScreenshotMode.record.defaultShortcut.title.contains("9"))

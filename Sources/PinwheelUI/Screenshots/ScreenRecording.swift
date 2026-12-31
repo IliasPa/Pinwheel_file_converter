@@ -83,6 +83,8 @@ final class RecordingStatus {
     var fades = true
     var seconds = 0
     var isStopping = false
+    /// Whether anything is drawn now (the eraser has something to do).
+    var hasMarks = false
     /// Set by the session: marks to take away.
     @ObservationIgnored var onClear: () -> Void = {}
 
@@ -102,7 +104,9 @@ final class RecordingStatus {
 final class LiveCanvasView: NSView {
     let status: RecordingStatus
     var showsClicks = true
-    private(set) var marks: [LiveMark] = []
+    private(set) var marks: [LiveMark] = [] {
+        didSet { if status.hasMarks == marks.isEmpty { status.hasMarks = !marks.isEmpty } }
+    }
     private var rings: [ClickRing] = []
     private var ticker: Timer?
 
@@ -230,7 +234,7 @@ final class LiveCanvasView: NSView {
 /// What a recording takes (from Settings).
 struct RecordingOptions {
     var framesPerSecond = 30
-    var sound = false
+    var sound = true
     var microphone = false
     var showsClicks = true
     var showsPointer = true
@@ -455,7 +459,8 @@ final class RecordingSession {
         let hosting = NSHostingView(rootView: RecordingControls(
             status: status, stop: { [weak self] in self?.stop() }, cancel: { [weak self] in self?.cancel() }
         ))
-        let size = NSSize(width: 470, height: 46)
+        // As wide as its buttons need, so none is cut short.
+        let size = hosting.fittingSize
         hosting.frame = NSRect(origin: .zero, size: size)
         let controls = NSPanel(contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         controls.level = NSWindow.Level(rawValue: NSWindow.Level.screenSaver.rawValue + 1)
@@ -511,7 +516,7 @@ private final class RecordingOutlineView: NSView {
     }
 }
 
-private struct RecordingControls: View {
+struct RecordingControls: View {
     @Bindable var status: RecordingStatus
     let stop: () -> Void
     let cancel: () -> Void
@@ -521,13 +526,16 @@ private struct RecordingControls: View {
             Circle().fill(.red).frame(width: 9, height: 9)
             Text(RecordingStatus.clock(status.seconds))
                 .font(.system(size: 12, weight: .semibold).monospacedDigit())
-                .frame(width: 44, alignment: .leading)
+                .frame(minWidth: 50, alignment: .leading)
+                .fixedSize()
             Divider().frame(height: 22)
             ForEach(LiveTool.allCases) { tool in
                 Button { status.tool = tool } label: {
                     Image(systemName: tool.symbolName)
                         .frame(width: 22, height: 22)
                         .background(RoundedRectangle(cornerRadius: 5).fill(status.tool == tool ? Color.accentColor.opacity(0.3) : .clear))
+                        // The whole square answers, not just the thin icon.
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .help(tool.title)
@@ -539,27 +547,42 @@ private struct RecordingControls: View {
                         .fill(Color(nsColor: RecordingStatus.colors[index]))
                         .frame(width: 14, height: 14)
                         .overlay(Circle().strokeBorder(Color.primary.opacity(status.colorIndex == index ? 0.9 : 0.2), lineWidth: status.colorIndex == index ? 2 : 0.5))
+                        .frame(width: 18, height: 22)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             }
             Button { status.fades.toggle() } label: {
                 Image(systemName: status.fades ? "timer" : "pin")
+                    .frame(width: 22, height: 22)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .help(status.fades ? "Marks fade after a few seconds (click to keep them)" : "Marks stay (click to make them fade)")
-            Button { status.onClear() } label: { Image(systemName: "trash") }
-                .buttonStyle(.plain)
-                .help("Take all marks away")
-            Spacer(minLength: 2)
+            // An eraser, not a bin: a bin looks like it deletes the recording.
+            Button { status.onClear() } label: {
+                Image(systemName: "eraser")
+                    .frame(width: 22, height: 22)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(!status.hasMarks)
+            .help("Erase what you've drawn")
+            Divider().frame(height: 22)
             Button("Cancel", action: cancel)
+                .fixedSize()
+                .help("Stop and throw the recording away")
             Button("Stop", action: stop)
+                .fixedSize()
+                .help("Stop and save the recording")
                 .buttonStyle(.borderedProminent)
                 .tint(.red)
                 .disabled(status.isStopping)
         }
         .controlSize(.small)
         .padding(.horizontal, 12)
-        .frame(width: 470, height: 46)
+        .frame(height: 46)
+        .fixedSize()
         .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 }

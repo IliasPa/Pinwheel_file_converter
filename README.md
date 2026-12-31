@@ -124,17 +124,17 @@ they take), are in Settings › Clipboard.
 **Screenshots:** ⌥⌘4 drags a box over any part of the screen (⌥⌘5 a
 window, ⌥⌘3 the whole screen, ⌥⌘6 the same area again; ⌥⌘7 copies the
 text in a box, ⌥⌘8 joins a page you scroll into one tall picture), saves it as a PNG, JPEG or HEIC,
-copies it, and opens it in the image editor, or pins it on the screen. The
-screen freezes the moment you press the key. The
+and copies it. Add **⌃** to the same keys (⌃⌥⌘4) to open it in the image
+editor too. The screen freezes the moment you press the key. The
 editor (the same one as the ⌥⇧ wheel's Markup) has arrows, lines, boxes (plain,
 rounded, filled), check marks, pen, highlighter, text, numbered steps, blur
 (blocks or smooth), a spotlight, a ruler that snaps to edges, a pixel zoom, a
 color picker with a contrast check, one slider for size or strength, and a
 Copy button. Settings › Screenshots has the keys and what
-happens after.
+happens after (it can also pin each one on the screen).
 
-**Screen recording:** ⌥⌘9 records the screen (or part of it) to MP4, with
-drawing on the screen while it records.
+**Screen recording:** ⌥⌘9 records the screen (or part of it) to MP4, with the
+Mac's sound, and with drawing on the screen while it records.
 
 **New File** in Finder's right-click menu: Word, Excel, PowerPoint, Pages,
 Numbers, Keynote, text, Markdown or your own templates, in that folder.

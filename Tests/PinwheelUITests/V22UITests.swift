@@ -14,7 +14,7 @@ struct ScreenshotSettingsTests {
     @Test func defaultsAreSensible() {
         let (store, _) = freshStore()
         #expect(store.screenshotsEnabled)
-        #expect(store.screenshotAfter == .edit)
+        #expect(store.screenshotAfter == .nothing)
         #expect(store.screenshotCopy)
         #expect(store.screenshotFormat == .png)
         #expect(store.screenshotDelay == 0)
@@ -49,7 +49,7 @@ struct ScreenshotSettingsTests {
         #expect(again.screenshotShortcuts[.window] == ScreenshotMode.window.defaultShortcut)
         #expect(again.lastScreenshotArea == NSRect(x: 10, y: 20, width: 300, height: 200))
         again.resetToDefaults()
-        #expect(again.screenshotAfter == .edit)
+        #expect(again.screenshotAfter == .nothing)
         #expect(again.screenshotFormat == .png)
         #expect(again.screenshotShortcuts[.area] == ScreenshotMode.area.defaultShortcut)
     }

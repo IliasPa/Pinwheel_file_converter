@@ -3,6 +3,35 @@
 What changed in each version of Pinwheel. Newest first. Each version has a
 matching git tag (for example `v0.4`).
 
+## v2.6.1 — 2026-12-31
+
+**Screenshots: ⌃ opens the editor, without it no window opens**
+- ⌥⌘4 now just takes the picture (saved and copied). **⌃⌥⌘4** takes it and
+  opens it in the editor. The same goes for the window (5), the whole screen
+  (3), the same area again (6), a scrolling area (8) and a recording (9, which
+  opens in the video editor). So ⌥⌘6 repeats ⌥⌘4's last box with no window at
+  all. From the menu-bar icon, hold ⌃ while clicking.
+- Settings › Screenshots › After a screenshot still decides what happens
+  without ⌃. It starts at "Just save it" now; if you had chosen something
+  there yourself, that stays.
+
+**Screen recordings**
+- The Mac's sound is recorded. It was off unless you switched it on in
+  Settings. The microphone stays off until you switch it on.
+- The bar's **Cancel** and **Stop** were cut down to "…", so a click on the
+  first dots threw the recording away. The bar is now as wide as its buttons.
+- The bin only took drawings away, though it looked like it deleted the
+  recording. It's an **eraser** now, grey while there's nothing drawn. Cancel
+  is what throws the recording away.
+- The tools and colors are easier to hit: the whole square answers, not only
+  the thin icon.
+
+**Hot corners**
+- A corner opens its app once per visit. A pointer that bounced a few points
+  out of the corner and back, or a click there, opened the app a second time
+  while its window was still appearing. Move about 40 points away and back to
+  open it again.
+
 ## v2.6 — 2026-11-26
 
 **⌥§, Pinwheel's own key: the wheels without dragging**

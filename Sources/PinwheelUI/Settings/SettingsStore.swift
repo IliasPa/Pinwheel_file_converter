@@ -379,7 +379,7 @@ final class SettingsStore {
             .hotCornersSkipFullScreen: true,
             .screenshotsEnabled: true,
             .screenshotShortcuts: stored(Dictionary(uniqueKeysWithValues: ScreenshotMode.allCases.map { ($0, $0.defaultShortcut) })),
-            .screenshotAfter: ScreenshotAfter.edit.rawValue,
+            .screenshotAfter: ScreenshotAfter.nothing.rawValue,
             .screenshotCopy: true,
             .screenshotFormat: ScreenshotFormat.png.rawValue,
             .screenshotDelay: 0,
@@ -388,7 +388,7 @@ final class SettingsStore {
             .screenshotCursor: false,
             .screenshotFullResolution: true,
             .recordingFramesPerSecond: 30,
-            .recordingSound: false,
+            .recordingSound: true,
             .recordingMicrophone: false,
             .recordingShowsClicks: true,
         ]
@@ -462,7 +462,7 @@ final class SettingsStore {
         hotCornersSkipFullScreen = defaults.bool(forKey: Key.hotCornersSkipFullScreen.rawValue)
         screenshotsEnabled = defaults.bool(forKey: Key.screenshotsEnabled.rawValue)
         screenshotShortcuts = Self.screenshotShortcuts(from: defaults.dictionary(forKey: Key.screenshotShortcuts.rawValue))
-        screenshotAfter = ScreenshotAfter(rawValue: string(.screenshotAfter)) ?? .edit
+        screenshotAfter = ScreenshotAfter(rawValue: string(.screenshotAfter)) ?? .nothing
         screenshotCopy = defaults.bool(forKey: Key.screenshotCopy.rawValue)
         screenshotFormat = ScreenshotFormat(rawValue: string(.screenshotFormat)) ?? .png
         screenshotDelay = defaults.integer(forKey: Key.screenshotDelay.rawValue)

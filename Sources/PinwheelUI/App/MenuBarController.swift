@@ -11,7 +11,8 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         var showFeedback: @MainActor () -> Void
         var toggleShelf: @MainActor () -> Void
         var showClipboard: @MainActor () -> Void = {}
-        var capture: @MainActor (ScreenshotMode) -> Void = { _ in }
+        /// The way to take it, and whether to open the editor after (⌃ held).
+        var capture: @MainActor (ScreenshotMode, Bool) -> Void = { _, _ in }
         var closePins: @MainActor () -> Void = {}
         /// A screenshot chosen in Screenshot History: pasted or copied, as from the clipboard window.
         var useScreenshot: @MainActor (ScreenshotEntry) -> Void = { _ in }
@@ -162,6 +163,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             entry.keyEquivalent = shortcut.key.lowercased()
             entry.keyEquivalentModifierMask = shortcut.modifiers.eventFlags
         }
+        if mode.canEdit { entry.toolTip = "Hold ⌃ to open it in the editor afterwards" }
         return entry
     }
 
@@ -243,8 +245,9 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
     @objc private func capture(_ sender: NSMenuItem) {
         guard let raw = sender.representedObject as? String, let mode = ScreenshotMode(rawValue: raw) else { return }
+        let editing = NSEvent.modifierFlags.contains(.control)
         // Let the menu close first, so it isn't in the picture.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [actions] in actions.capture(mode) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [actions] in actions.capture(mode, editing) }
     }
 
     @objc private func closePins() { actions.closePins() }

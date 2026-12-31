@@ -949,7 +949,7 @@ struct SettingsView: View {
                     }
                 }
             } footer: {
-                Footnote("Or use the menu-bar icon › Screenshot (and Record the screen, under it). Your last screenshots are in the menu-bar icon › Screenshot History and under the clipboard history. A picture is saved as a PNG, then opened in the editor (the same one the ⌥⇧ wheel opens on any picture), pinned on the screen, or left alone: you choose below.")
+                Footnote("Or use the menu-bar icon › Screenshot (and Record the screen, under it). Your last screenshots are in the menu-bar icon › Screenshot History and under the clipboard history. Add ⌃ to any of the keys to open the picture in the editor (the same one the ⌥⇧ wheel opens on any picture). Without ⌃ it's just saved, or pinned on the screen if you choose that below.")
             }
 
             Section {
@@ -989,7 +989,7 @@ struct SettingsView: View {
             } header: {
                 Text("Shortcuts")
             } footer: {
-                Footnote("Capturing an area: drag a box (Esc gives up). The same area again repeats the last box without dragging. Copy the text or code in an area reads the words in the box, and any QR code or barcode, and copies them: no picture is saved. Files are named after the app in front and the time, like Safari_20261123_1430. Full Retina resolution off saves the picture at the size you see on screen (half the width and height on a Retina Mac). A scrolling area: drag a box over what scrolls (a web page, a chat), then scroll it yourself, slowly, from top to bottom; press the shortcut again (or Done) and the pictures are joined into one tall one. Scroll down only; bars that stay put, like a website's header, are kept once. macOS keeps ⇧⌘3, ⇧⌘4 and ⇧⌘5 for its own screenshots, so these use ⌥⌘.")
+                Footnote("Add ⌃ to open the result in the editor: ⌥⌘4 just takes the picture, ⌃⌥⌘4 takes it and opens it. (Not for keys that have ⌃ already, or for copied text.) Capturing an area: drag a box (Esc gives up). The same area again repeats the last box without dragging. Copy the text or code in an area reads the words in the box, and any QR code or barcode, and copies them: no picture is saved. Files are named after the app in front and the time, like Safari_20261123_1430. Full Retina resolution off saves the picture at the size you see on screen (half the width and height on a Retina Mac). A scrolling area: drag a box over what scrolls (a web page, a chat), then scroll it yourself, slowly, from top to bottom; press the shortcut again (or Done) and the pictures are joined into one tall one. Scroll down only; bars that stay put, like a website's header, are kept once. macOS keeps ⇧⌘3, ⇧⌘4 and ⇧⌘5 for its own screenshots, so these use ⌥⌘.")
             }
             .disabled(!settings.screenshotsEnabled)
 
@@ -1015,7 +1015,7 @@ struct SettingsView: View {
             .disabled(!settings.screenshotsEnabled)
 
             Section {
-                Picker("After a screenshot", selection: $settings.screenshotAfter) {
+                Picker("After a screenshot (without ⌃)", selection: $settings.screenshotAfter) {
                     ForEach(ScreenshotAfter.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
                 Toggle("Also copy it, to paste anywhere", isOn: $settings.screenshotCopy)
@@ -1055,7 +1055,7 @@ struct SettingsView: View {
             } header: {
                 Text("Screen recordings")
             } footer: {
-                Footnote("Record the screen (⌥⌘9): drag a box, or click once for the whole screen. While it records, draw on the screen with the bar's pen, arrow, box or highlighter (choose the pointer again to use your apps); marks fade after a few seconds unless you pin them. The drawing and the click rings are in the video; the bar and the red outline aren't. Press ⌥⌘9 again, or Stop, to finish: an MP4 is saved with your screenshots and, with \"Open it in the editor\", opens in the video editor (trim it, or make a GIF). 60 frames a second makes bigger files: keep 30 for tutorials.")
+                Footnote("Record the screen (⌥⌘9): drag a box, or click once for the whole screen. While it records, draw on the screen with the bar's pen, arrow, box or highlighter (choose the pointer again to use your apps); marks fade after a few seconds unless you pin them. The drawing and the click rings are in the video; the bar and the red outline aren't. Press ⌥⌘9 again, or Stop, to finish: an MP4 is saved with your screenshots; start or stop with ⌃⌥⌘9 to open it in the video editor (trim it, or make a GIF). The Mac's sound is recorded unless you switch it off here; your voice only with the microphone on. 60 frames a second makes bigger files: keep 30 for tutorials.")
             }
             .disabled(!settings.screenshotsEnabled)
 
