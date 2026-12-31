@@ -989,7 +989,7 @@ struct SettingsView: View {
             } header: {
                 Text("Shortcuts")
             } footer: {
-                Footnote("Add ⌃ to open the result in the editor: ⌥⌘4 just takes the picture, ⌃⌥⌘4 takes it and opens it. (Not for keys that have ⌃ already, or for copied text.) Capturing an area: drag a box (Esc gives up). The same area again repeats the last box without dragging. Copy the text or code in an area reads the words in the box, and any QR code or barcode, and copies them: no picture is saved. Files are named after the app in front and the time, like Safari_20261123_1430. Full Retina resolution off saves the picture at the size you see on screen (half the width and height on a Retina Mac). A scrolling area: drag a box over what scrolls (a web page, a chat), then scroll it yourself, slowly, from top to bottom; press the shortcut again (or Done) and the pictures are joined into one tall one. Scroll down only; bars that stay put, like a website's header, are kept once. macOS keeps ⇧⌘3, ⇧⌘4 and ⇧⌘5 for its own screenshots, so these use ⌥⌘.")
+                Footnote("Add ⌃ to open the result in the editor: ⌥⌘3 just takes the picture, ⌃⌥⌘3 takes it and opens it. (Not for keys that have ⌃ already, or for copied text.) Capturing an area: drag a box (Esc gives up). The same area again repeats the last box without dragging. Copy the text or code in an area reads the words in the box, and any QR code or barcode, and copies them: no picture is saved. Files are named after the app in front and the time, like Safari_20261123_1430. Full Retina resolution off saves the picture at the size you see on screen (half the width and height on a Retina Mac). A scrolling area: drag a box over what scrolls (a web page, a chat), then scroll it yourself, slowly, from top to bottom; press the shortcut again (or Done) and the pictures are joined into one tall one. Scroll down only; bars that stay put, like a website's header, are kept once. macOS keeps ⇧⌘3, ⇧⌘4 and ⇧⌘5 for its own screenshots, so these use ⌥⌘.")
             }
             .disabled(!settings.screenshotsEnabled)
 
@@ -1019,6 +1019,11 @@ struct SettingsView: View {
                     ForEach(ScreenshotAfter.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
                 Toggle("Also copy it, to paste anywhere", isOn: $settings.screenshotCopy)
+                if settings.screenshotAfter == .unsaved && !settings.screenshotCopy {
+                    Label("Screenshots are neither saved nor copied now, so they're lost. Switch copying on, or save them.", systemImage: "exclamationmark.triangle.fill")
+                        .font(.callout)
+                        .foregroundStyle(.orange)
+                }
                 Picker("Wait before taking it", selection: $settings.screenshotDelay) {
                     ForEach(SettingsStore.screenshotDelays, id: \.self) { Text($0 == 0 ? "No wait" : "\($0) seconds").tag($0) }
                 }
@@ -1040,7 +1045,7 @@ struct SettingsView: View {
             } header: {
                 Text("After capturing")
             } footer: {
-                Footnote("The screen is frozen the moment you press the shortcut, so what you select is what was there (with a timer set, the picture is taken when it runs out instead). Saving in the editor makes a new picture next to the screenshot; the screenshot itself is never changed. A pinned picture floats above every window: drag it, scroll to resize it, double-click or press Esc to close it, right-click for more.")
+                Footnote("The screen is frozen the moment you press the shortcut, so what you select is what was there (with a timer set, the picture is taken when it runs out instead). Saving in the editor makes a new picture next to the screenshot; the screenshot itself is never changed. \"Don't save it\" makes no file, and the picture isn't in Screenshot History: with copying on, paste it with ⌘V. With ⌃ it's saved and opened as always, and recordings are always saved. A pinned picture floats above every window until you click outside it (or double-click it): drag it, scroll to resize it, right-click for more.")
             }
             .disabled(!settings.screenshotsEnabled)
 
@@ -1049,13 +1054,16 @@ struct SettingsView: View {
                     Text("30 frames a second").tag(30)
                     Text("60 frames a second").tag(60)
                 }
+                Picker("Countdown before it starts", selection: $settings.recordingCountdown) {
+                    ForEach(SettingsStore.recordingCountdowns, id: \.self) { Text($0 == 0 ? "None" : "\($0) seconds").tag($0) }
+                }
                 Toggle("Record the Mac's sound", isOn: $settings.recordingSound)
                 Toggle("Record the microphone", isOn: $settings.recordingMicrophone)
                 Toggle("Show a ring where you click", isOn: $settings.recordingShowsClicks)
             } header: {
                 Text("Screen recordings")
             } footer: {
-                Footnote("Record the screen (⌥⌘9): drag a box, or click once for the whole screen. While it records, draw on the screen with the bar's pen, arrow, box or highlighter (choose the pointer again to use your apps); marks fade after a few seconds unless you pin them. The drawing and the click rings are in the video; the bar and the red outline aren't. Press ⌥⌘9 again, or Stop, to finish: an MP4 is saved with your screenshots; start or stop with ⌃⌥⌘9 to open it in the video editor (trim it, or make a GIF). The Mac's sound is recorded unless you switch it off here; your voice only with the microphone on. 60 frames a second makes bigger files: keep 30 for tutorials.")
+                Footnote("Record the screen (⌥⌘9): drag a box, or click once for the whole screen. While it records, draw on the screen with the bar's pen, arrow, box or highlighter (choose the pointer again to use your apps); marks fade after a few seconds, or stay: the bar's timer/pin button says which the next ones do, so you can have both. A bin shows while there are marks that stay, to take them away. With a countdown, Cancel or ⌥⌘9 gives up before it starts. The drawing and the click rings are in the video; the bar and the red outline aren't. Press ⌥⌘9 again, or Stop, to finish: an MP4 is saved with your screenshots; start or stop with ⌃⌥⌘9 to open it in the video editor (trim it, or make a GIF). The Mac's sound is recorded unless you switch it off here; your voice only with the microphone on. 60 frames a second makes bigger files: keep 30 for tutorials.")
             }
             .disabled(!settings.screenshotsEnabled)
 
@@ -1115,8 +1123,8 @@ struct SettingsView: View {
         ("Pixel Zoom", "plus.magnifyingglass", "A magnifier that shows each pixel and its color; click to copy its code"),
         ("Color picker and contrast", "eyedropper", "macOS's own picker, and a check of how readable a text color is on its background"),
         ("Copy", "doc.on.clipboard", "⇧⌘C puts the edited picture on the clipboard without saving it"),
-        ("Scrolling screenshot", "arrow.up.and.down.text.horizontal", "⌥⌘8: drag a box, scroll the page yourself, press the shortcut again: one tall picture"),
-        ("Text from a screenshot", "text.viewfinder", "⌥⌘7: drag over text anywhere and it's copied (see Text Recognition for Greek)"),
+        ("Scrolling screenshot", "arrow.up.and.down.text.horizontal", "⌥⌘7: drag a box, scroll the page yourself, press the shortcut again: one tall picture"),
+        ("Text from a screenshot", "text.viewfinder", "⌥⌘8: drag over text anywhere and it's copied (see Text Recognition for Greek)"),
         ("Crop, Adjust, Background", "crop", "Crop, light and color, a backdrop with a shadow, a watermark"),
     ]
 

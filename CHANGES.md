@@ -3,6 +3,47 @@
 What changed in each version of Pinwheel. Newest first. Each version has a
 matching git tag (for example `v0.4`).
 
+## v2.6.2 — 2026-12-31
+
+**Pinned screenshots**
+- A click anywhere outside a pinned picture closes it. Clicks on the picture
+  still move, resize or edit it.
+- With several pinned, a click on one keeps them all, and one outside closes
+  them all. Clicks made while taking the next screenshot don't count, so you
+  can still collect a few.
+
+**Screenshots without a file**
+- Settings › Screenshots › After a screenshot (without ⌃) has a new choice,
+  **Don't save it**. The "Also copy it" switch under it says whether the
+  picture is copied; with both off, Settings warns that it's lost. It isn't in
+  Screenshot History, which lists files.
+- With ⌃ the picture is still saved and opened in the editor, and recordings
+  are always saved.
+
+**New numbers for the screenshot keys**, in the order of the menu:
+
+| Keys | What | Was |
+|---|---|---|
+| ⌥⌘3 | An area | ⌥⌘4 |
+| ⌥⌘4 | The same area again | ⌥⌘6 |
+| ⌥⌘5 | A window | ⌥⌘5 |
+| ⌥⌘6 | The whole screen | ⌥⌘3 |
+| ⌥⌘7 | A scrolling area | ⌥⌘8 |
+| ⌥⌘8 | Copy the text or code in an area | ⌥⌘7 |
+| ⌥⌘9 | Record the screen | ⌥⌘9 |
+
+- Keys you chose yourself in Settings stay as they are.
+
+**Screen recordings**
+- The bar's timer/pin button is for the **next** marks: draw some that fade
+  and some that stay in the same recording. It used to change the ones
+  already drawn too.
+- The bin shows only while there are marks that stay, and takes away
+  everything drawn.
+- Settings › Screenshots › **Countdown before it starts**: 3, 5 or 10 seconds,
+  shown in the middle of the area. Cancel, or ⌥⌘9 again, gives up. None unless
+  you choose one.
+
 ## v2.6.1 — 2026-12-31
 
 **Screenshots: ⌃ opens the editor, without it no window opens**

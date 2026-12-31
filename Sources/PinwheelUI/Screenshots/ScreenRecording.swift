@@ -43,13 +43,15 @@ struct LiveMark {
     var points: [CGPoint]
     /// When the drag ended (nil while it's being drawn).
     var finished: Date?
+    /// Whether it goes by itself, as chosen when it was drawn.
+    var fades = true
 
     /// How long a mark stays fully visible, and how long it then takes to go.
     static let hold: TimeInterval = 2.5
     static let fade: TimeInterval = 0.8
 
-    /// 1 while it's shown, falling to 0 as it fades (only when marks fade).
-    func opacity(at now: Date, fades: Bool) -> Double {
+    /// 1 while it's shown, falling to 0 as it fades (if it does).
+    func opacity(at now: Date) -> Double {
         guard fades, let finished else { return 1 }
         let age = now.timeIntervalSince(finished) - Self.hold
         return age <= 0 ? 1 : max(0, 1 - age / Self.fade)
@@ -80,11 +82,14 @@ struct ClickRing {
 final class RecordingStatus {
     var tool = LiveTool.pointer
     var colorIndex = 0
+    /// Whether the next marks fade; the ones drawn already keep their own.
     var fades = true
     var seconds = 0
+    /// Seconds left before the recording starts (nil: it has).
+    var countdown: Int?
     var isStopping = false
-    /// Whether anything is drawn now (the eraser has something to do).
-    var hasMarks = false
+    /// Whether any drawn marks stay until they're taken away (the bin shows).
+    var hasLastingMarks = false
     /// Set by the session: marks to take away.
     @ObservationIgnored var onClear: () -> Void = {}
 
@@ -105,7 +110,10 @@ final class LiveCanvasView: NSView {
     let status: RecordingStatus
     var showsClicks = true
     private(set) var marks: [LiveMark] = [] {
-        didSet { if status.hasMarks == marks.isEmpty { status.hasMarks = !marks.isEmpty } }
+        didSet {
+            let lasting = marks.contains { !$0.fades }
+            if status.hasLastingMarks != lasting { status.hasLastingMarks = lasting }
+        }
     }
     private var rings: [ClickRing] = []
     private var ticker: Timer?
@@ -138,7 +146,7 @@ final class LiveCanvasView: NSView {
     override func mouseDown(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
         guard status.tool != .pointer else { return }
-        marks.append(LiveMark(tool: status.tool, color: status.color, points: [point, point], finished: nil))
+        marks.append(LiveMark(tool: status.tool, color: status.color, points: [point, point], finished: nil, fades: status.fades))
         click(at: NSEvent.mouseLocation)
         needsDisplay = true
     }
@@ -172,12 +180,10 @@ final class LiveCanvasView: NSView {
 
     private func tick() {
         let now = Date()
-        if status.fades {
-            marks.removeAll { $0.finished != nil && $0.opacity(at: now, fades: true) <= 0 }
-        }
+        marks.removeAll { $0.opacity(at: now) <= 0 }
         rings.removeAll { $0.progress(at: now) >= 1 }
         needsDisplay = true
-        let fading = status.fades && marks.contains { $0.finished != nil }
+        let fading = marks.contains { $0.fades && $0.finished != nil }
         if rings.isEmpty && !fading {
             ticker?.invalidate()
             ticker = nil
@@ -187,7 +193,7 @@ final class LiveCanvasView: NSView {
     override func draw(_ dirtyRect: NSRect) {
         let now = Date()
         for mark in marks {
-            let alpha = mark.opacity(at: now, fades: status.fades)
+            let alpha = mark.opacity(at: now)
             guard alpha > 0, let first = mark.points.first, let last = mark.points.last else { continue }
             let path = NSBezierPath()
             path.lineCapStyle = .round
@@ -238,6 +244,8 @@ struct RecordingOptions {
     var microphone = false
     var showsClicks = true
     var showsPointer = true
+    /// Seconds counted down first.
+    var countdown = 0
 }
 
 /// Hears from ScreenCaptureKit when the file is finished (on its own queue).
@@ -298,6 +306,7 @@ final class RecordingSession {
     private var canvasView: LiveCanvasView?
     private var outline: NSPanel?
     private var controls: NSPanel?
+    private var counter: NSPanel?
     private var clickMonitor: Any?
     private var clock: Timer?
     private var started = Date()
@@ -318,7 +327,16 @@ final class RecordingSession {
     func begin() {
         Task {
             showPanels()
-            if let problem = await start() {
+            await countDown()
+            guard !isFinished else { return }
+            let problem = await start()
+            // Cancelled while macOS was starting it: close() has run already.
+            if isFinished {
+                try? await stream?.stopCapture()
+                try? FileManager.default.removeItem(at: file)
+                return
+            }
+            if let problem {
                 Toast.show("The recording couldn't start", detail: problem)
                 close()
                 finishNow(nil)
@@ -334,9 +352,41 @@ final class RecordingSession {
         }
     }
 
-    /// Stop: the file is finished and handed on.
+    /// The big number in the middle of the area, a second each.
+    private func countDown() async {
+        guard options.countdown > 0 else { return }
+        status.countdown = options.countdown
+        let hosting = NSHostingView(rootView: RecordingCountdown(status: status))
+        let size = hosting.fittingSize
+        hosting.frame = NSRect(origin: .zero, size: size)
+        let origin = NSPoint(x: area.midX - size.width / 2, y: area.midY - size.height / 2)
+        let counter = NSPanel(contentRect: NSRect(origin: origin, size: size), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        counter.level = .screenSaver
+        counter.isOpaque = false
+        counter.backgroundColor = .clear
+        counter.hasShadow = false
+        counter.ignoresMouseEvents = true
+        counter.isReleasedWhenClosed = false
+        counter.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
+        counter.contentView = hosting
+        counter.orderFrontRegardless()
+        self.counter = counter
+        while let left = status.countdown, left > 0, !isFinished {
+            try? await Task.sleep(for: .seconds(1))
+            status.countdown = left > 1 ? left - 1 : nil
+        }
+        counter.orderOut(nil)
+        self.counter = nil
+    }
+
+    /// Stop: the file is finished and handed on. Before it has started
+    /// (the countdown), there's nothing to keep.
     func stop() {
         guard !isFinished else { return }
+        guard status.countdown == nil else {
+            cancel()
+            return
+        }
         isFinished = true
         status.isStopping = true
         Task {
@@ -498,11 +548,12 @@ final class RecordingSession {
         clock = nil
         if let clickMonitor { NSEvent.removeMonitor(clickMonitor) }
         clickMonitor = nil
-        for panel in [canvas, outline, controls] { panel?.orderOut(nil) }
+        for panel in [canvas, outline, controls, counter] { panel?.orderOut(nil) }
         canvas = nil
         canvasView = nil
         outline = nil
         controls = nil
+        counter = nil
     }
 }
 
@@ -513,6 +564,19 @@ private final class RecordingOutlineView: NSView {
         path.lineWidth = 3
         path.setLineDash([7, 5], count: 2, phase: 0)
         path.stroke()
+    }
+}
+
+/// "3", "2", "1" over the area about to be recorded.
+private struct RecordingCountdown: View {
+    var status: RecordingStatus
+
+    var body: some View {
+        Text("\(status.countdown ?? 1)")
+            .font(.system(size: 72, weight: .bold, design: .rounded).monospacedDigit())
+            .foregroundStyle(.white)
+            .frame(width: 130, height: 130)
+            .background(Circle().fill(.black.opacity(0.6)))
     }
 }
 
@@ -558,16 +622,19 @@ struct RecordingControls: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .help(status.fades ? "Marks fade after a few seconds (click to keep them)" : "Marks stay (click to make them fade)")
-            // An eraser, not a bin: a bin looks like it deletes the recording.
+            .help(status.fades ? "New marks fade after a few seconds (click to make the next ones stay)" : "New marks stay (click to make the next ones fade)")
+            // Only while there's something that won't go by itself. Its place
+            // is kept, so the other buttons don't move.
             Button { status.onClear() } label: {
-                Image(systemName: "eraser")
+                Image(systemName: "trash")
                     .frame(width: 22, height: 22)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .disabled(!status.hasMarks)
-            .help("Erase what you've drawn")
+            .opacity(status.hasLastingMarks ? 1 : 0)
+            .disabled(!status.hasLastingMarks)
+            .accessibilityHidden(!status.hasLastingMarks)
+            .help(status.hasLastingMarks ? "Take away everything drawn" : "")
             Divider().frame(height: 22)
             Button("Cancel", action: cancel)
                 .fixedSize()
@@ -577,7 +644,7 @@ struct RecordingControls: View {
                 .help("Stop and save the recording")
                 .buttonStyle(.borderedProminent)
                 .tint(.red)
-                .disabled(status.isStopping)
+                .disabled(status.isStopping || status.countdown != nil)
         }
         .controlSize(.small)
         .padding(.horizontal, 12)

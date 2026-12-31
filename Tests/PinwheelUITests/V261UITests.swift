@@ -14,8 +14,8 @@ private func freshStore() -> SettingsStore {
 /// ⌃ with a screenshot's keys opens the editor; without it, it's just taken.
 struct EditingShortcutTests {
     @Test func controlIsAddedToTheSameKeys() {
-        #expect(ScreenshotMode.area.editingShortcut(for: ScreenshotMode.area.defaultShortcut)?.title == "⌃⌥⌘4")
-        #expect(ScreenshotMode.again.editingShortcut(for: ScreenshotMode.again.defaultShortcut)?.title == "⌃⌥⌘6")
+        #expect(ScreenshotMode.area.editingShortcut(for: ScreenshotMode.area.defaultShortcut)?.title == "⌃⌥⌘3")
+        #expect(ScreenshotMode.again.editingShortcut(for: ScreenshotMode.again.defaultShortcut)?.title == "⌃⌥⌘4")
         #expect(ScreenshotMode.record.editingShortcut(for: ScreenshotMode.record.defaultShortcut)?.title == "⌃⌥⌘9")
         #expect(ScreenshotMode.text.editingShortcut(for: ScreenshotMode.text.defaultShortcut) == nil, "copied text has no editor")
         let own = KeyShortcut(keyCode: 0, modifiers: [.control, .option], key: "A")
@@ -72,7 +72,7 @@ struct RecordingBarTests {
         defer { bar.panel.orderOut(nil) }
         // It was 470 points wide, which cut Cancel and Stop down to "…".
         #expect(bar.hosting.fittingSize.width > 500)
-        bar.status.hasMarks = true
+        bar.status.hasLastingMarks = true
         try await Task.sleep(for: .milliseconds(200))
         var order: [String] = []
         var widths: [String: Int] = [:]
@@ -96,19 +96,26 @@ struct RecordingBarTests {
         #expect(widths["cancel", default: 0] >= 40 && widths["stop", default: 0] >= 30, "their words fit: \(widths)")
     }
 
-    @Test func theEraserWorksOnlyWhileSomethingIsDrawn() throws {
+    @Test func theBinShowsOnlyWhileAMarkStays() throws {
         let status = RecordingStatus()
         let view = LiveCanvasView(frame: NSRect(x: 0, y: 0, width: 200, height: 200), status: status)
-        #expect(!status.hasMarks)
         status.tool = .pen
         let down = try #require(NSEvent.mouseEvent(
             with: .leftMouseDown, location: NSPoint(x: 20, y: 20), modifierFlags: [], timestamp: 0, windowNumber: 0,
             context: nil, eventNumber: 0, clickCount: 1, pressure: 1
         ))
         view.mouseDown(with: down)
-        #expect(status.hasMarks)
+        view.mouseUp(with: down)
+        #expect(!status.hasLastingMarks, "this one goes by itself")
+        status.fades = false
+        view.mouseDown(with: down)
+        view.mouseUp(with: down)
+        #expect(status.hasLastingMarks)
+        #expect(view.marks.map(\.fades) == [true, false], "each keeps what was chosen when it was drawn")
+        status.fades = true
+        #expect(view.marks.map(\.fades) == [true, false])
         view.clear()
-        #expect(!status.hasMarks)
+        #expect(!status.hasLastingMarks)
     }
 
     @Test func soundIsRecordedUnlessSwitchedOff() {

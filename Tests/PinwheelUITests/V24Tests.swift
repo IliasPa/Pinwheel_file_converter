@@ -24,12 +24,14 @@ struct RecordingPartsTests {
     @Test func marksStayThenFade() {
         let done = Date()
         let mark = LiveMark(tool: .pen, color: .red, points: [.zero, CGPoint(x: 5, y: 5)], finished: done)
-        #expect(mark.opacity(at: done, fades: true) == 1)
-        #expect(mark.opacity(at: done.addingTimeInterval(LiveMark.hold + LiveMark.fade / 2), fades: true) - 0.5 < 0.001)
-        #expect(mark.opacity(at: done.addingTimeInterval(LiveMark.hold + LiveMark.fade + 1), fades: true) == 0)
-        #expect(mark.opacity(at: done.addingTimeInterval(100), fades: false) == 1, "pinned marks stay")
+        #expect(mark.opacity(at: done) == 1)
+        #expect(mark.opacity(at: done.addingTimeInterval(LiveMark.hold + LiveMark.fade / 2)) - 0.5 < 0.001)
+        #expect(mark.opacity(at: done.addingTimeInterval(LiveMark.hold + LiveMark.fade + 1)) == 0)
+        var pinned = mark
+        pinned.fades = false
+        #expect(pinned.opacity(at: done.addingTimeInterval(100)) == 1, "pinned marks stay")
         let drawing = LiveMark(tool: .pen, color: .red, points: [], finished: nil)
-        #expect(drawing.opacity(at: done.addingTimeInterval(100), fades: true) == 1, "still being drawn")
+        #expect(drawing.opacity(at: done.addingTimeInterval(100)) == 1, "still being drawn")
     }
 
     @Test func anArrowHeadPointsBackAlongTheLine() {

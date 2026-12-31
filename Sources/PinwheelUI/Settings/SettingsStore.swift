@@ -84,7 +84,7 @@ final class SettingsStore {
         case jpegBackground, subtitleTimes
         case hotCornersEnabled, hotCornerApps, hotCornerDelay, hotCornersSkipFullScreen
         case screenshotsEnabled, screenshotShortcuts, screenshotAfter, screenshotCopy, screenshotFormat, screenshotDelay, screenshotFolder, screenshotWindowShadow, screenshotCursor, screenshotFullResolution
-        case recordingFramesPerSecond, recordingSound, recordingMicrophone, recordingShowsClicks
+        case recordingFramesPerSecond, recordingSound, recordingMicrophone, recordingShowsClicks, recordingCountdown
         case newFileName
         case pinwheelKeyEnabled, pinwheelKey, emailLimit, emailAsJPEG
     }
@@ -279,6 +279,9 @@ final class SettingsStore {
     var recordingMicrophone: Bool { didSet { save(recordingMicrophone, .recordingMicrophone) } }
     /// A ring where you click.
     var recordingShowsClicks: Bool { didSet { save(recordingShowsClicks, .recordingShowsClicks) } }
+    /// Seconds counted down before a recording starts (0: right away).
+    var recordingCountdown: Int { didSet { save(recordingCountdown, .recordingCountdown) } }
+    static let recordingCountdowns = [0, 3, 5, 10]
     /// Shortcuts follow their settings at once.
     @ObservationIgnored var onScreenshotChange: () -> Void = {}
 
@@ -313,6 +316,19 @@ final class SettingsStore {
             shortcuts[mode] = KeyShortcut(stored: saved?[mode.rawValue] as? [String: Any]) ?? mode.defaultShortcut
         }
         return shortcuts
+    }
+
+    /// Once: saved screenshot keys move to the numbers that came with 2.6.2.
+    private static func renumberScreenshots(in defaults: UserDefaults) {
+        let done = "screenshotNumbersInOrder"
+        guard !defaults.bool(forKey: done) else { return }
+        defaults.set(true, forKey: done)
+        guard let saved = defaults.dictionary(forKey: Key.screenshotShortcuts.rawValue) else { return }
+        // Only what was really saved: the defaults have the new numbers already.
+        let keys = saved.reduce(into: [ScreenshotMode: KeyShortcut]()) { result, entry in
+            if let mode = ScreenshotMode(rawValue: entry.key) { result[mode] = KeyShortcut(stored: entry.value as? [String: Any]) }
+        }
+        defaults.set(stored(ScreenshotMode.renumbered(keys)), forKey: Key.screenshotShortcuts.rawValue)
     }
 
     // Text recognition
@@ -391,6 +407,7 @@ final class SettingsStore {
             .recordingSound: true,
             .recordingMicrophone: false,
             .recordingShowsClicks: true,
+            .recordingCountdown: 0,
         ]
     }
 
@@ -461,6 +478,7 @@ final class SettingsStore {
         hotCornerDelay = HotCornerDelay(rawValue: defaults.double(forKey: Key.hotCornerDelay.rawValue)) ?? .short
         hotCornersSkipFullScreen = defaults.bool(forKey: Key.hotCornersSkipFullScreen.rawValue)
         screenshotsEnabled = defaults.bool(forKey: Key.screenshotsEnabled.rawValue)
+        Self.renumberScreenshots(in: defaults)
         screenshotShortcuts = Self.screenshotShortcuts(from: defaults.dictionary(forKey: Key.screenshotShortcuts.rawValue))
         screenshotAfter = ScreenshotAfter(rawValue: string(.screenshotAfter)) ?? .nothing
         screenshotCopy = defaults.bool(forKey: Key.screenshotCopy.rawValue)
@@ -475,6 +493,7 @@ final class SettingsStore {
         recordingSound = defaults.bool(forKey: Key.recordingSound.rawValue)
         recordingMicrophone = defaults.bool(forKey: Key.recordingMicrophone.rawValue)
         recordingShowsClicks = defaults.bool(forKey: Key.recordingShowsClicks.rawValue)
+        recordingCountdown = max(0, defaults.integer(forKey: Key.recordingCountdown.rawValue))
         placeNewTools()
     }
 
@@ -704,6 +723,7 @@ final class SettingsStore {
         recordingSound = fresh.recordingSound
         recordingMicrophone = fresh.recordingMicrophone
         recordingShowsClicks = fresh.recordingShowsClicks
+        recordingCountdown = fresh.recordingCountdown
     }
 
     /// The last watermark saved from the image editor, offered again next time.

@@ -60,7 +60,7 @@ struct ScreenshotSettingsTests {
             #expect(!format.bestFor.isEmpty && !format.watchOut.isEmpty && !format.tagline.isEmpty)
         }
         #expect(ScreenshotMode.allCases.contains(.text))
-        #expect(ScreenshotMode.text.defaultShortcut.title == "⌥⌘7")
+        #expect(ScreenshotMode.text.defaultShortcut.title == "⌥⌘8")
     }
 
     @Test func theTabIsFoundBySearch() {

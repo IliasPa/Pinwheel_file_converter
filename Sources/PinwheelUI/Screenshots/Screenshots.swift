@@ -7,7 +7,8 @@ import PinwheelCore
 
 /// The ways to take a screenshot.
 enum ScreenshotMode: String, CaseIterable, Identifiable {
-    case area, window, screen, again, text, scrolling, record
+    /// In the order the menu and Settings show them; their numbers follow it.
+    case area, again, window, screen, scrolling, text, record
 
     var id: Self { self }
 
@@ -38,18 +39,40 @@ enum ScreenshotMode: String, CaseIterable, Identifiable {
     /// ⌥⌘ and a number: macOS keeps ⇧⌘3, 4 and 5 for its own screenshots.
     var defaultShortcut: KeyShortcut {
         switch self {
-        case .screen: KeyShortcut(keyCode: UInt16(kVK_ANSI_3), modifiers: [.option, .command], key: "3")
-        case .area: KeyShortcut(keyCode: UInt16(kVK_ANSI_4), modifiers: [.option, .command], key: "4")
+        case .area: KeyShortcut(keyCode: UInt16(kVK_ANSI_3), modifiers: [.option, .command], key: "3")
+        case .again: KeyShortcut(keyCode: UInt16(kVK_ANSI_4), modifiers: [.option, .command], key: "4")
         case .window: KeyShortcut(keyCode: UInt16(kVK_ANSI_5), modifiers: [.option, .command], key: "5")
-        case .again: KeyShortcut(keyCode: UInt16(kVK_ANSI_6), modifiers: [.option, .command], key: "6")
-        case .text: KeyShortcut(keyCode: UInt16(kVK_ANSI_7), modifiers: [.option, .command], key: "7")
-        case .scrolling: KeyShortcut(keyCode: UInt16(kVK_ANSI_8), modifiers: [.option, .command], key: "8")
+        case .screen: KeyShortcut(keyCode: UInt16(kVK_ANSI_6), modifiers: [.option, .command], key: "6")
+        case .scrolling: KeyShortcut(keyCode: UInt16(kVK_ANSI_7), modifiers: [.option, .command], key: "7")
+        case .text: KeyShortcut(keyCode: UInt16(kVK_ANSI_8), modifiers: [.option, .command], key: "8")
         case .record: KeyShortcut(keyCode: UInt16(kVK_ANSI_9), modifiers: [.option, .command], key: "9")
         }
     }
 }
 
 extension ScreenshotMode {
+    /// The number each had until 2.6.2, when they were put in order.
+    private var oldNumber: String {
+        switch self {
+        case .screen: "3"
+        case .area: "4"
+        case .window: "5"
+        case .again: "6"
+        case .text: "7"
+        case .scrolling: "8"
+        case .record: "9"
+        }
+    }
+
+    /// Saved keys with the new numbers: one still on its old number moves to
+    /// its new one, and keys chosen by hand stay.
+    static func renumbered(_ saved: [ScreenshotMode: KeyShortcut]) -> [ScreenshotMode: KeyShortcut] {
+        saved.reduce(into: [:]) { result, entry in
+            let isOld = entry.value.key == entry.key.oldNumber && entry.value.modifiers == [.option, .command]
+            result[entry.key] = isOld ? entry.key.defaultShortcut : entry.value
+        }
+    }
+
     /// Whether what it makes can open in the editor (copied text can't).
     var canEdit: Bool { self != .text }
 
@@ -117,12 +140,16 @@ enum ScreenshotFormat: String, CaseIterable, Identifiable {
 /// What happens to a new screenshot.
 enum ScreenshotAfter: String, CaseIterable {
     case edit, pin, nothing
+    /// No file; the "Also copy it" switch says whether it's copied.
+    /// (Saved as "copy", its name when it was new.)
+    case unsaved = "copy"
 
     var title: String {
         switch self {
         case .edit: "Open it in the editor"
         case .pin: "Pin it on the screen"
         case .nothing: "Just save it"
+        case .unsaved: "Don't save it"
         }
     }
 
@@ -150,6 +177,8 @@ final class ScreenshotController {
     /// Whether the screen is being recorded now (the menu offers Stop).
     private(set) var isRecording = false
     @ObservationIgnored private var pins: [PinnedPicture] = []
+    /// Watch for clicks outside the pins, only while there are any.
+    @ObservationIgnored private var clickMonitors: [Any] = []
     @ObservationIgnored private var isBusy = false
     /// What the area being chosen is for: a picture, or text to read.
     @ObservationIgnored private var purpose = ScreenshotMode.area
@@ -324,7 +353,7 @@ final class ScreenshotController {
         let options = RecordingOptions(
             framesPerSecond: settings.recordingFramesPerSecond, sound: settings.recordingSound,
             microphone: settings.recordingMicrophone, showsClicks: settings.recordingShowsClicks,
-            showsPointer: true
+            showsPointer: true, countdown: settings.recordingCountdown
         )
         let session = RecordingSession(area: area, options: options)
         recording = session
@@ -357,7 +386,8 @@ final class ScreenshotController {
         switch ScreenshotAfter.chosen(settings.screenshotAfter, editing: opensEditor) {
         case .edit: onEditRecording(target)
         case .pin: NSWorkspace.shared.activateFileViewerSelecting([target])
-        case .nothing: NSSound(named: "Pop")?.play()
+        // A video is always saved: it's too big to be only on the clipboard.
+        case .nothing, .unsaved: NSSound(named: "Pop")?.play()
         }
         Toast.show("Recording saved", detail: target.lastPathComponent)
     }
@@ -417,12 +447,32 @@ final class ScreenshotController {
             await readText(in: raw)
             return
         }
+        if ScreenshotAfter.chosen(settings.screenshotAfter, editing: opensEditor) == .unsaved {
+            guard settings.screenshotCopy else {
+                Toast.show("Screenshot not kept", detail: "Saving and copying are both off in Settings")
+                return
+            }
+            if !settings.screenshotFullResolution, pixelsPerPoint > 1 { Self.reduce(raw, by: pixelsPerPoint) }
+            if Self.copyPicture(at: raw, to: .general) {
+                NSSound(named: "Pop")?.play()
+            } else {
+                Toast.show("The screenshot couldn't be copied")
+            }
+            return
+        }
         do {
             saved(try await store(raw))
         } catch {
             message = error.localizedDescription
             Toast.show("The screenshot couldn't be saved: \(error.localizedDescription)")
         }
+    }
+
+    /// Puts a picture on the clipboard, all of it: its file can go afterwards.
+    static func copyPicture(at url: URL, to pasteboard: NSPasteboard) -> Bool {
+        guard let data = try? Data(contentsOf: url), let picture = NSImage(data: data) else { return false }
+        pasteboard.clearContents()
+        return pasteboard.writeObjects([picture])
     }
 
     /// Moves the picture to its folder, in the format chosen in Settings.
@@ -495,7 +545,7 @@ final class ScreenshotController {
         case .edit: onEdit(url)
         case .pin:
             if let picture { pin(picture, file: url) }
-        case .nothing: NSSound(named: "Pop")?.play()
+        case .nothing, .unsaved: NSSound(named: "Pop")?.play()
         }
     }
 
@@ -581,9 +631,36 @@ final class ScreenshotController {
         pinned.onEdit = { [weak self] url in self?.onEdit(url) }
         pinned.onClose = { [weak self, weak pinned] in
             self?.pins.removeAll { $0 === pinned }
+            self?.watchClicks()
         }
         pins.append(pinned)
         pinned.present()
+        watchClicks()
+    }
+
+    private func watchClicks() {
+        if pins.isEmpty {
+            clickMonitors.forEach(NSEvent.removeMonitor)
+            clickMonitors = []
+        } else if clickMonitors.isEmpty {
+            let clicks: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+            // In other apps, and in our own windows.
+            let others = NSEvent.addGlobalMonitorForEvents(matching: clicks) { [weak self] _ in
+                MainActor.assumeIsolated { self?.clicked(in: nil) }
+            }
+            let ours = NSEvent.addLocalMonitorForEvents(matching: clicks) { [weak self] event in
+                MainActor.assumeIsolated { self?.clicked(in: event.window) }
+                return event
+            }
+            clickMonitors = [others, ours].compactMap { $0 }
+        }
+    }
+
+    /// A click outside the pins closes them. One made to take the next
+    /// screenshot doesn't, so several can be pinned.
+    func clicked(in window: NSWindow?) {
+        guard !isBusy, !(window is PinnedPicture) else { return }
+        closePins()
     }
 
     var pinCount: Int { pins.count }
@@ -798,7 +875,8 @@ private final class SelectionView: NSView {
 // MARK: - Pinned screenshots
 
 /// A picture floating above every window. Drag it, scroll to resize it,
-/// double-click or press Esc to close it; right-click for more.
+/// click outside it, double-click it or press Esc to close it; right-click
+/// for more.
 final class PinnedPicture: NSPanel {
     var onEdit: (URL) -> Void = { _ in }
     var onClose: () -> Void = {}
